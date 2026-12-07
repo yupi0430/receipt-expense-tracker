@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070B12" />
+  <title>隨手拍記帳 — 黑金科技金融版</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #070B12;
+      color: #F1F5F9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .obsidian-card {
+      background: linear-gradient(145deg, rgba(20, 29, 46, 0.92), rgba(12, 18, 30, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+    .obsidian-hero {
+      background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.14), transparent 55%),
+                  linear-gradient(145deg, #111927, #0B111D);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .obsidian-input {
+      background-color: #0A0F1A;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #F8FAFC;
+    }
+    .obsidian-input:focus {
+      border-color: #34D399;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.18);
+    }
+    .mint-glow-btn {
+      background: linear-gradient(135deg, #34D399, #10B981);
+      color: #042F2E;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.45);
+    }
+    .safe-bottom {
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin 0.8s linear infinite;
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex justify-center">
+  <!-- Mobile App Container -->
+  <div class="w-full max-w-md min-h-screen flex flex-col relative pb-24" style="background-color: #070B12;">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 px-4 pt-3 pb-2.5 backdrop-blur-xl border-b" style="background-color: rgba(7, 11, 18, 0.85); border-color: rgba(255,255,255,0.07);">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center text-sm" style="background: rgba(16,185,129,0.15); border: 1px solid rgba(52,211,153,0.35);">🧾</div>
+          <h1 class="text-base font-bold tracking-tight text-slate-100">隨手拍記帳</h1>
+        </div>
+        <!-- Month Selector -->
+        <div class="flex items-center gap-1 rounded-full px-2 py-1 border text-xs font-medium" style="border-color: rgba(255,255,255,0.12); background-color: #111827;">
+          <button id="prevMonthBtn" class="w-6 h-6 flex items-center justify-center rounded-full text-slate-300 hover:text-emerald-400 active:scale-90 transition" aria-label="上個月">◀</button>
+          <span id="currentMonthLabel" class="px-1.5 min-w-[82px] text-center font-semibold tabular-nums text-slate-100">2026年12月</span>
+          <button id="nextMonthBtn" class="w-6 h-6 flex items-center justify-center rounded-full text-slate-300 hover:text-emerald-400 active:scale-90 transition" aria-label="下個月">▶</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 px-4 pt-4 space-y-4">
+
+      <!-- ==================== TAB 1: DASHBOARD & LIST ==================== -->
+      <section id="tab-home" class="space-y-4">
+        <!-- Monthly Hero Card -->
+        <div class="rounded-2xl p-4 obsidian-hero space-y-3">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-xs text-slate-400 font-medium tracking-wide">本月總洗費</p>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="currencyPrefixSummary" class="text-lg font-bold text-emerald-400">HK$</span>
+                <span id="monthlyTotal" class="text-3xl font-extrabold tracking-tight tabular-nums text-white">0</span>
+              </div>
+            </div>
+            <div class="text-right flex flex-col items-end gap-1">
+              <span id="monthlyCount" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium text-emerald-300" style="background: rgba(16,185,129,0.12); border: 1px solid rgba(52,211,153,0.28);">0 筆消費</span>
+            </div>
+          </div>
+
+          <!-- Budget Progress -->
+          <div id="budgetSection" class="space-y-1.5 pt-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">每月預算：<span id="budgetTargetText" class="font-medium tabular-nums text-slate-200">未設定</span></span>
+              <span id="budgetRemainText" class="font-semibold tabular-nums"></span>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden" style="background-color: rgba(255,255,255,0.08);">
+              <div id="budgetBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: linear-gradient(90deg, #10B981, #34D399);"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Spending Breakdown (Donut + Bars) -->
+        <div class="rounded-2xl p-4 obsidian-card space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-100">類別開支分析</h2>
+            <button id="clearFilterBtn" class="text-xs text-emerald-400 font-medium hidden">顯示全部</button>
+          </div>
+          <div id="categoryBreakdown" class="space-y-3">
+            <p class="text-slate-400 text-xs text-center py-3">本月暫無消費記錄，點下方 📷 開始記帳</p>
+          </div>
+        </div>
+
+        <!-- Recent Receipts Horizontal Strip -->
+        <div id="recentReceiptsSection" class="hidden space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <h2 class="text-sm font-bold text-slate-100">最近收據</h2>
+            <span class="text-xs text-slate-400">左右滑動 · 點擊放大</span>
+          </div>
+          <div id="recentReceiptsStrip" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">🔍</span>
+            <input id="searchInput" type="text" placeholder="搜尋商戶、備註或金額..." class="w-full pl-8 pr-3 py-2.5 text-xs rounded-xl outline-none obsidian-input" />
+          </div>
+        </div>
+
+        <!-- Expense List -->
+        <div id="expenseList" class="space-y-3 pb-4">
+          <!-- Dynamically populated -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: ADD / SNAP RECEIPT ==================== -->
+      <section id="tab-add" class="hidden space-y-4 pb-6">
+        <div class="rounded-2xl p-4 obsidian-card space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-100" id="formTitle">新增消費 / 拍照記帳</h2>
+            <button id="resetFormBtn" class="text-xs text-slate-400 hover:text-slate-200 underline">清空重填</button>
+          </div>
+
+          <!-- Receipt Photo Area -->
+          <div class="space-y-2.5">
+            <div id="photoDropZone" class="rounded-2xl border border-dashed p-4 text-center space-y-3 transition" style="border-color: rgba(52, 211, 153, 0.35); background-color: rgba(10, 15, 26, 0.6);">
+              <div id="photoPreviewContainer" class="hidden relative">
+                <img id="photoPreview" src="" alt="單據預覽" class="w-full max-h-60 object-contain rounded-xl mx-auto bg-black/40" />
+                <button id="removePhotoBtn" type="button" class="absolute top-2 right-2 bg-black/80 text-slate-100 border border-white/20 text-xs px-2.5 py-1 rounded-full">✕ 移除照片</button>
+              </div>
+
+              <div id="photoButtons" class="grid grid-cols-2 gap-2.5">
+                <label class="cursor-pointer flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 rounded-xl mint-glow-btn font-bold text-xs active:scale-95 transition">
+                  <span class="text-2xl">📷</span>
+                  <span>直接拍照單據</span>
+                  <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+                </label>
+                <label class="cursor-pointer flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 rounded-xl border font-semibold text-xs text-slate-200 active:scale-95 transition" style="border-color: rgba(255,255,255,0.12); background-color: #111827;">
+                  <span class="text-2xl">🖼️</span>
+                  <span>從相簿選擇</span>
+                  <input id="galleryInput" type="file" accept="image/*" class="hidden" />
+                </label>
+              </div>
+              <p class="text-xs text-slate-400">照片會自動壓縮並僅儲存在你的手機本機</p>
+            </div>
+
+            <!-- AI Scan Button -->
+            <button id="aiScanBtn" type="button" class="hidden w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm active:scale-98 transition" style="background: linear-gradient(135deg, #F59E0B, #D97706); color: #090D16;">
+              <span>✨ AI 自動辨識單據金額與商戶</span>
+            </button>
+            <div id="aiScanStatus" class="hidden text-xs text-center py-2 px-3 rounded-xl font-medium"></div>
+          </div>
+
+          <!-- Amount Input -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-400">消費金額 *</label>
+            <div class="flex items-center gap-2 rounded-xl px-3 py-2.5 obsidian-input">
+              <span id="currencyPrefixForm" class="text-lg font-bold text-emerald-400">HK$</span>
+              <input id="amountInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" class="w-full text-2xl font-extrabold bg-transparent outline-none tabular-nums text-white" />
+            </div>
+          </div>
+
+          <!-- Category Selector -->
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-400">消費分類</label>
+            <div id="categoryGrid" class="grid grid-cols-4 gap-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Merchant & Date -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-slate-400">商戶 / 地點</label>
+              <input id="merchantInput" type="text" placeholder="例：大家樂、7-11" class="w-full px-3 py-2 text-xs rounded-xl outline-none obsidian-input" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-slate-400">日期</label>
+              <input id="dateInput" type="date" class="w-full px-3 py-2 text-xs rounded-xl outline-none obsidian-input" />
+            </div>
+          </div>
+
+          <!-- Note -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-400">備註 / 項目明細</label>
+            <input id="noteInput" type="text" placeholder="例：午餐、搭地鐵、買日用品..." class="w-full px-3 py-2 text-xs rounded-xl outline-none obsidian-input" />
+          </div>
+
+          <!-- Save Button -->
+          <input type="hidden" id="editingId" value="" />
+          <button id="saveExpenseBtn" type="button" class="w-full py-3.5 rounded-xl mint-glow-btn font-bold text-sm active:scale-98 transition">
+            💾 儲存這筆洗費
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: SETTINGS & BACKUP ==================== -->
+      <section id="tab-settings" class="hidden space-y-4 pb-6">
+        <!-- Privacy Badge -->
+        <div class="rounded-2xl p-3.5 border flex items-start gap-3" style="background: rgba(16, 185, 129, 0.08); border-color: rgba(52, 211, 153, 0.25);">
+          <span class="text-lg">🔒</span>
+          <div class="text-xs space-y-1">
+            <p class="font-bold text-emerald-300">100% 本機私密儲存</p>
+            <p class="text-slate-300 leading-relaxed">所有記帳記錄、單據照片與 API Key 皆只保存在你這台手機的瀏覽器中，不會上傳至 GitHub 或任何伺服器。別人打開網址只會看到空白頁面。</p>
+          </div>
+        </div>
+
+        <!-- Personal Preferences -->
+        <div class="rounded-2xl p-4 obsidian-card space-y-3">
+          <h2 class="text-sm font-bold text-slate-100">個人設定</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-xs text-slate-400 font-medium">幣別符號</label>
+              <select id="currencySelect" class="w-full px-3 py-2 text-xs rounded-xl outline-none obsidian-input">
+                <option value="HK$">HK$ (港幣)</option>
+                <option value="NT$">NT$ (台幣)</option>
+                <option value="US$">US$ (美元)</option>
+                <option value="MOP$">MOP$ (澳門幣)</option>
+                <option value="¥">¥ (日圓/人民幣)</option>
+                <option value="$">$ (通用)</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs text-slate-400 font-medium">每月預算上限</label>
+              <input id="budgetInput" type="number" inputmode="decimal" placeholder="例：15000" class="w-full px-3 py-2 text-xs rounded-xl outline-none obsidian-input" />
+            </div>
+          </div>
+          <button id="saveSettingsBtn" type="button" class="w-full py-2.5 rounded-xl mint-glow-btn text-xs font-bold active:scale-98 transition">儲存個人設定</button>
+        </div>
+
+        <!-- Gemini AI OCR Setup -->
+        <div class="rounded-2xl p-4 obsidian-card space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-100">✨ AI 自動辨識單據（選用）</h2>
+            <span id="apiKeyStatusBadge" class="text-xs px-2 py-0.5 rounded-full font-medium">未設定</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            填入你自己的免費 <strong class="text-slate-200">Google Gemini API Key</strong> 後，拍照單據時可自動讀取「金額、商戶、日期與分類」。
+          </p>
+          <div class="space-y-1.5">
+            <input id="geminiKeyInput" type="password" placeholder="貼上 AIzaSy... 開頭的 Gemini API Key" class="w-full px-3 py-2 text-xs rounded-xl outline-none obsidian-input font-mono" />
+            <div class="flex gap-2">
+              <button id="saveKeyBtn" type="button" class="flex-1 py-2 rounded-xl mint-glow-btn text-xs font-bold">儲存 Key</button>
+              <button id="clearKeyBtn" type="button" class="px-3 py-2 rounded-xl border text-xs font-medium text-slate-300" style="border-color: rgba(255,255,255,0.12);">清除</button>
+            </div>
+          </div>
+          <details class="text-xs text-slate-400 pt-1">
+            <summary class="cursor-pointer font-medium text-emerald-400">如何免費取得 Gemini API Key？</summary>
+            <ol class="list-decimal pl-4 mt-2 space-y-1">
+              <li>用 Google 帳號登入 <strong class="text-slate-200">Google AI Studio</strong> (aistudio.google.com)</li>
+              <li>點選左側 <strong class="text-slate-200">Get API key</strong> → <strong class="text-slate-200">Create API key</strong></li>
+              <li>複製產生的 Key 貼到上方欄位即可（免費額度十分充足）</li>
+            </ol>
+          </details>
+        </div>
+
+        <!-- Export & Backup -->
+        <div class="rounded-2xl p-4 obsidian-card space-y-3">
+          <h2 class="text-sm font-bold text-slate-100">資料備份與匯出</h2>
+          <p class="text-xs text-slate-400">所有資料與單據照片皆只保存在你的手機本機（IndexedDB）。建議定期匯出備份。</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="exportCsvBtn" type="button" class="py-2.5 px-3 rounded-xl border text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition" style="border-color: rgba(255,255,255,0.12); background-color: #0A0F1A;">
+              📊 匯出 CSV 報表
+            </button>
+            <button id="exportJsonBtn" type="button" class="py-2.5 px-3 rounded-xl border text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition" style="border-color: rgba(255,255,255,0.12); background-color: #0A0F1A;">
+              💾 匯出完整備份
+            </button>
+          </div>
+          <label class="block w-full py-2.5 px-3 rounded-xl border text-xs font-semibold text-center text-slate-200 cursor-pointer active:scale-95 transition" style="border-color: rgba(255,255,255,0.12); background-color: #0A0F1A;">
+            📥 從 JSON 備份檔還原資料
+            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <div class="pt-2 border-t" style="border-color: rgba(255,255,255,0.08);">
+            <button id="clearAllDataBtn" type="button" class="w-full py-2 rounded-xl text-xs font-semibold text-red-400 border border-red-500/30 hover:bg-red-500/10 transition">
+              🗑️ 清除所有記帳資料
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 border-t backdrop-blur-xl safe-bottom" style="background-color: rgba(11, 17, 29, 0.92); border-color: rgba(255,255,255,0.08);">
+      <div class="grid grid-cols-3 items-center pt-1.5 pb-1">
+        <button data-tab="home" class="nav-btn flex flex-col items-center justify-center py-1 gap-0.5 text-xs font-semibold text-emerald-400">
+          <span class="text-lg">📊</span>
+          <span>本月明細</span>
+        </button>
+        <button data-tab="add" class="nav-btn flex flex-col items-center justify-center -mt-6">
+          <div class="w-14 h-14 rounded-2xl mint-glow-btn flex items-center justify-center text-2xl border-4" style="border-color: #070B12;">
+            📷
+          </div>
+          <span class="text-xs font-bold mt-1 text-emerald-400">拍照記帳</span>
+        </button>
+        <button data-tab="settings" class="nav-btn flex flex-col items-center justify-center py-1 gap-0.5 text-xs font-medium text-slate-400">
+          <span class="text-lg">⚙️</span>
+          <span>設定備份</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Receipt Detail / Image Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 obsidian-card max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-100" id="modalTitle">消費詳情</h3>
+        <button id="closeModalBtn" class="w-8 h-8 rounded-full flex items-center justify-center border text-sm text-slate-300" style="border-color: rgba(255,255,255,0.15);">✕</button>
+      </div>
+      <div id="modalBody" class="space-y-3 text-sm text-slate-200"></div>
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button id="modalEditBtn" class="py-2.5 rounded-xl border text-xs font-bold text-slate-200" style="border-color: rgba(255,255,255,0.15);">✏️ 編輯</button>
+        <button id="modalDeleteBtn" class="py-2.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white text-xs font-bold">🗑️ 刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 text-xs font-bold shadow-lg transition-opacity"></div>
+
+  <script>
+    // ==================== CONSTANTS & CATEGORIES ====================
+    const CATEGORIES = [
+      { id: 'food', name: '餐飲', icon: '🍜', color: '#34D399' },
+      { id: 'transport', name: '交通', icon: '🚇', color: '#FBBF24' },
+      { id: 'shopping', name: '購物', icon: '🛍️', color: '#F472B6' },
+      { id: 'grocery', name: '日用品', icon: '🧻', color: '#38BDF8' },
+      { id: 'entertainment', name: '娛樂', icon: '🎬', color: '#A78BFA' },
+      { id: 'medical', name: '醫療', icon: '💊', color: '#FB7185' },
+      { id: 'bills', name: '水電/通訊', icon: '📱', color: '#2DD4BF' },
+      { id: 'other', name: '其他', icon: '📦', color: '#94A3B8' },
+    ];
+
+    // ==================== STATE ====================
+    let db = null;
+    let expenses = [];
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth() + 1;
+    let selectedCategoryFilter = null;
+    let formSelectedCategory = 'food';
+    let currentPhotoBase64 = '';
+    let activeModalExpenseId = null;
+
+    const SETTINGS_KEY = 'snap_expense_settings_v1';
+    let settings = {
+      currency: 'HK$',
+      budget: 0,
+      geminiKey: ''
+    };
+
+    // ==================== INDEXEDDB SETUP ====================
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('SnapExpenseDB', 1);
+        request.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains('expenses')) {
+            const store = database.createObjectStore('expenses', { keyPath: 'id' });
+            store.createIndex('date', 'date', { unique: false });
+          }
+        };
+        request.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAllExpenses() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('expenses', 'readonly');
+        const store = tx.objectStore('expenses');
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPutExpense(item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('expenses', 'readwrite');
+        const store = tx.objectStore('expenses');
+        const req = store.put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDeleteExpense(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('expenses', 'readwrite');
+        const store = tx.objectStore('expenses');
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbClearAll() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('expenses', 'readwrite');
+        const store = tx.objectStore('expenses');
+        const req = store.clear();
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // ==================== SETTINGS ====================
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (raw) {
+          settings = { ...settings, ...JSON.parse(raw) };
+        }
+      } catch (e) {}
+      document.getElementById('currencySelect').value = settings.currency;
+      document.getElementById('budgetInput').value = settings.budget || '';
+      document.getElementById('geminiKeyInput').value = settings.geminiKey || '';
+      updateCurrencyLabels();
+      updateApiKeyBadge();
+    }
+
+    function saveSettings() {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      updateCurrencyLabels();
+      updateApiKeyBadge();
+    }
+
+    function updateCurrencyLabels() {
+      document.getElementById('currencyPrefixSummary').textContent = settings.currency;
+      document.getElementById('currencyPrefixForm').textContent = settings.currency;
+    }
+
+    function updateApiKeyBadge() {
+      const badge = document.getElementById('apiKeyStatusBadge');
+      if (settings.geminiKey && settings.geminiKey.trim().length > 10) {
+        badge.textContent = '已啟用';
+        badge.className = 'text-xs px-2 py-0.5 rounded-full font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      } else {
+        badge.textContent = '未設定';
+        badge.className = 'text-xs px-2 py-0.5 rounded-full font-medium bg-slate-800 text-slate-400 border border-white/10';
+      }
+    }
+
+    // ==================== UI HELPERS ====================
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+
+    function formatMoney(num) {
+      return Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getCategoryInfo(catId) {
+      return CATEGORIES.find(c => c.id === catId) || CATEGORIES[CATEGORIES.length - 1];
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tabName) {
+      ['home', 'add', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const target = btn.dataset.tab;
+        if (target === 'add') return;
+        if (target === tabName) {
+          btn.classList.remove('text-slate-400', 'font-medium');
+          btn.classList.add('text-emerald-400', 'font-semibold');
+        } else {
+          btn.classList.add('text-slate-400', 'font-medium');
+          btn.classList.remove('text-emerald-400', 'font-semibold');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchTab(btn.dataset.tab);
+      });
+    });
+
+    // ==================== MONTH SWITCHER ====================
+    function updateMonthLabel() {
+      document.getElementById('currentMonthLabel').textContent = `${currentYear}年${String(currentMonth).padStart(2, '0')}月`;
+    }
+
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      currentMonth--;
+      if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+      selectedCategoryFilter = null;
+      updateMonthLabel();
+      renderHome();
+    });
+
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      currentMonth++;
+      if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+      selectedCategoryFilter = null;
+      updateMonthLabel();
+      renderHome();
+    });
+
+    // ==================== SVG DONUT CHART BUILDER ====================
+    function buildDonutSvg(sortedCats, total) {
+      if (total <= 0 || sortedCats.length === 0) return '';
+      const size = 124;
+      const strokeWidth = 16;
+      const radius = (size - strokeWidth) / 2;
+      const circumference = 2 * Math.PI * radius;
+      let offset = 0;
+
+      const circles = sortedCats.map(([catId, amt]) => {
+        const info = getCategoryInfo(catId);
+        const fraction = amt / total;
+        const dash = fraction * circumference;
+        const gap = circumference - dash;
+        const circle = `
+          <circle
+            cx="${size / 2}" cy="${size / 2}" r="${radius}"
+            fill="transparent"
+            stroke="${info.color}"
+            stroke-width="${strokeWidth}"
+            stroke-dasharray="${Math.max(0, dash - 2)} ${gap + 2}"
+            stroke-dashoffset="${-offset}"
+            stroke-linecap="round"
+          />
+        `;
+        offset += dash;
+        return circle;
+      }).join('');
+
+      return `
+        <div class="relative shrink-0 flex items-center justify-center" style="width:${size}px;height:${size}px;">
+          <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="-rotate-90">
+            <circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="transparent" stroke="rgba(255,255,255,0.06)" stroke-width="${strokeWidth}" />
+            ${circles}
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <span class="text-[11px] text-slate-400">共 ${sortedCats.length} 類</span>
+            <span class="text-xs font-bold text-slate-100 tabular-nums">${settings.currency}${formatMoney(total)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== RENDER HOME ====================
+    function renderHome() {
+      const monthPrefix = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
+      const monthExpenses = expenses.filter(e => (e.date || '').startsWith(monthPrefix));
+
+      const total = monthExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      document.getElementById('monthlyTotal').textContent = formatMoney(total);
+      document.getElementById('monthlyCount').textContent = `${monthExpenses.length} 筆消費`;
+
+      // Budget
+      const budget = Number(settings.budget || 0);
+      const budgetTargetText = document.getElementById('budgetTargetText');
+      const budgetRemainText = document.getElementById('budgetRemainText');
+      const budgetBar = document.getElementById('budgetBar');
+
+      if (budget > 0) {
+        budgetTargetText.textContent = `${settings.currency}${formatMoney(budget)}`;
+        const remain = budget - total;
+        const pct = Math.min(100, Math.round((total / budget) * 100));
+        budgetBar.style.width = `${pct}%`;
+        if (remain >= 0) {
+          budgetRemainText.textContent = `剩餘 ${settings.currency}${formatMoney(remain)}`;
+          budgetRemainText.className = 'font-semibold tabular-nums text-emerald-400';
+          budgetBar.style.background = pct > 85
+            ? 'linear-gradient(90deg, #F59E0B, #FBBF24)'
+            : 'linear-gradient(90deg, #10B981, #34D399)';
+        } else {
+          budgetRemainText.textContent = `超支 ${settings.currency}${formatMoney(Math.abs(remain))}`;
+          budgetRemainText.className = 'font-semibold tabular-nums text-rose-400';
+          budgetBar.style.background = '#F43F5E';
+        }
+      } else {
+        budgetTargetText.textContent = '未設定（可於設定頁調整）';
+        budgetRemainText.textContent = '';
+        budgetBar.style.width = '0%';
+      }
+
+      // Category Breakdown
+      const catTotals = {};
+      monthExpenses.forEach(e => {
+        const c = e.category || 'other';
+        catTotals[c] = (catTotals[c] || 0) + Number(e.amount || 0);
+      });
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      const catContainer = document.getElementById('categoryBreakdown');
+      const clearFilterBtn = document.getElementById('clearFilterBtn');
+      clearFilterBtn.classList.toggle('hidden', !selectedCategoryFilter);
+
+      if (sortedCats.length === 0) {
+        catContainer.innerHTML = '<p class="text-slate-400 text-xs text-center py-3">本月暫無消費記錄，點下方 📷 開始記帳</p>';
+      } else {
+        const donutHtml = buildDonutSvg(sortedCats, total);
+        const barsHtml = sortedCats.map(([catId, amt]) => {
+          const info = getCategoryInfo(catId);
+          const pct = total > 0 ? Math.round((amt / total) * 100) : 0;
+          const isSelected = selectedCategoryFilter === catId;
+          return `
+            <div data-cat="${catId}" class="cat-filter-row cursor-pointer rounded-xl px-2.5 py-2 border transition ${isSelected ? 'border-emerald-400 bg-emerald-500/10' : 'border-white/10 bg-slate-900/50 hover:border-white/20'}">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <div class="flex items-center gap-1.5 font-medium text-slate-100">
+                  <span>${info.icon}</span>
+                  <span>${info.name}</span>
+                </div>
+                <div class="flex items-center gap-1.5 tabular-nums">
+                  <span class="font-bold text-white">${settings.currency}${formatMoney(amt)}</span>
+                  <span class="text-slate-400">${pct}%</span>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: rgba(255,255,255,0.08);">
+                <div class="h-full rounded-full" style="width: ${pct}%; background-color: ${info.color};"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        catContainer.innerHTML = `
+          <div class="flex items-center gap-3">
+            ${donutHtml}
+            <div class="flex-1 space-y-2 min-w-0">
+              ${barsHtml}
+            </div>
+          </div>
+        `;
+
+        catContainer.querySelectorAll('.cat-filter-row').forEach(el => {
+          el.addEventListener('click', () => {
+            const cat = el.dataset.cat;
+            selectedCategoryFilter = selectedCategoryFilter === cat ? null : cat;
+            renderHome();
+          });
+        });
+      }
+
+      // Recent Receipts Strip
+      const withPhotos = monthExpenses
+        .filter(e => e.photo)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0))
+        .slice(0, 10);
+
+      const recentSection = document.getElementById('recentReceiptsSection');
+      const recentStrip = document.getElementById('recentReceiptsStrip');
+      if (withPhotos.length > 0) {
+        recentSection.classList.remove('hidden');
+        recentStrip.innerHTML = withPhotos.map(item => {
+          const info = getCategoryInfo(item.category);
+          const shortDate = (item.date || '').slice(5).replace('-', '/');
+          return `
+            <div data-id="${item.id}" class="receipt-thumb-card shrink-0 w-28 rounded-xl p-1.5 cursor-pointer transition active:scale-95" style="background: #0F1623; border: 1px solid rgba(52, 211, 153, 0.35);">
+              <div class="relative w-full h-24 rounded-lg overflow-hidden bg-black/40 mb-1.5">
+                <img src="${item.photo}" alt="單據" class="w-full h-full object-cover" />
+                <span class="absolute top-1 right-1 text-xs px-1.5 py-0.5 rounded-md bg-black/70">${info.icon}</span>
+              </div>
+              <div class="flex items-center justify-between px-0.5 text-xs">
+                <span class="text-slate-400 tabular-nums">${shortDate}</span>
+                <span class="font-bold text-emerald-300 tabular-nums">${settings.currency}${formatMoney(item.amount)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        recentStrip.querySelectorAll('.receipt-thumb-card').forEach(card => {
+          card.addEventListener('click', () => openDetailModal(card.dataset.id));
+        });
+      } else {
+        recentSection.classList.add('hidden');
+      }
+
+      // Filter & Search List
+      const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      let filtered = monthExpenses.filter(e => {
+        if (selectedCategoryFilter && e.category !== selectedCategoryFilter) return false;
+        if (query) {
+          const hay = `${e.merchant || ''} ${e.note || ''} ${e.amount || ''} ${getCategoryInfo(e.category).name}`.toLowerCase();
+          return hay.includes(query);
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (b.date !== a.date) return (b.date || '').localeCompare(a.date || '');
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const listEl = document.getElementById('expenseList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="rounded-2xl p-6 obsidian-card text-center text-xs text-slate-400">沒有符合條件的消費記錄</div>`;
+        return;
+      }
+
+      const groups = {};
+      filtered.forEach(e => {
+        const d = e.date || '未知日期';
+        if (!groups[d]) groups[d] = [];
+        groups[d].push(e);
+      });
+
+      listEl.innerHTML = Object.entries(groups).map(([dateStr, items]) => {
+        const daySum = items.reduce((s, i) => s + Number(i.amount || 0), 0);
+        const rowsHtml = items.map(item => {
+          const info = getCategoryInfo(item.category);
+          const title = item.merchant || info.name;
+          const subtitle = item.note ? `${info.name} · ${item.note}` : info.name;
+          const thumbHtml = item.photo
+            ? `<img src="${item.photo}" alt="單據" class="w-10 h-10 rounded-lg object-cover shrink-0 border" style="border-color: rgba(52,211,153,0.4);" />`
+            : `<div class="w-10 h-10 rounded-lg flex items-center justify-center text-lg shrink-0" style="background-color: ${info.color}20; border: 1px solid ${info.color}40;">${info.icon}</div>`;
+
+          return `
+            <div data-id="${item.id}" class="expense-row flex items-center justify-between gap-3 p-3 cursor-pointer active:bg-white/5 transition">
+              <div class="flex items-center gap-3 min-w-0">
+                ${thumbHtml}
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-slate-100 truncate flex items-center gap-1">
+                    <span>${escapeHtml(title)}</span>
+                    ${item.photo ? '<span class="text-xs text-emerald-400" title="附有單據照片">📎</span>' : ''}
+                  </div>
+                  <div class="text-xs text-slate-400 truncate">${escapeHtml(subtitle)}</div>
+                </div>
+              </div>
+              <div class="text-sm font-bold text-slate-100 tabular-nums shrink-0">-${settings.currency}${formatMoney(item.amount)}</div>
+            </div>
+          `;
+        }).join('<div class="border-t mx-3" style="border-color: rgba(255,255,255,0.06);"></div>');
+
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between px-1 text-xs text-slate-400 font-medium">
+              <span>${dateStr}</span>
+              <span class="tabular-nums">小計 ${settings.currency}${formatMoney(daySum)}</span>
+            </div>
+            <div class="rounded-2xl overflow-hidden obsidian-card">
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.expense-row').forEach(row => {
+        row.addEventListener('click', () => openDetailModal(row.dataset.id));
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    document.getElementById('clearFilterBtn').addEventListener('click', () => {
+      selectedCategoryFilter = null;
+      renderHome();
+    });
+    document.getElementById('searchInput').addEventListener('input', renderHome);
+
+    // ==================== ADD / EDIT FORM ====================
+    function renderCategoryGrid() {
+      const grid = document.getElementById('categoryGrid');
+      grid.innerHTML = CATEGORIES.map(cat => {
+        const active = formSelectedCategory === cat.id;
+        return `
+          <button type="button" data-cat="${cat.id}" class="cat-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-xs transition ${active ? 'border-emerald-400 bg-emerald-500/15 text-emerald-300 font-bold' : 'border-white/10 bg-slate-900/60 text-slate-300'}">
+            <span class="text-lg mb-0.5">${cat.icon}</span>
+            <span>${cat.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          formSelectedCategory = btn.dataset.cat;
+          renderCategoryGrid();
+        });
+      });
+    }
+
+    function resetForm() {
+      document.getElementById('editingId').value = '';
+      document.getElementById('formTitle').textContent = '新增消費 / 拍照記帳';
+      document.getElementById('saveExpenseBtn').textContent = '💾 儲存這筆洗費';
+      document.getElementById('amountInput').value = '';
+      document.getElementById('merchantInput').value = '';
+      document.getElementById('noteInput').value = '';
+      document.getElementById('dateInput').value = getTodayISO();
+      formSelectedCategory = 'food';
+      renderCategoryGrid();
+      clearPhoto();
+    }
+
+    document.getElementById('resetFormBtn').addEventListener('click', resetForm);
+
+    function compressImage(file, maxWidth = 1100, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = event.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePhotoSelected(file) {
+      if (!file) return;
+      try {
+        showToast('正在處理單據照片...');
+        const compressed = await compressImage(file);
+        setPhoto(compressed);
+        if (settings.geminiKey && settings.geminiKey.trim().length > 10) {
+          runGeminiReceiptOCR();
+        }
+      } catch (err) {
+        showToast('照片讀取失敗，請重試');
+      }
+    }
+
+    function setPhoto(base64) {
+      currentPhotoBase64 = base64;
+      const preview = document.getElementById('photoPreview');
+      preview.src = base64;
+      document.getElementById('photoPreviewContainer').classList.remove('hidden');
+      document.getElementById('photoButtons').classList.add('hidden');
+      document.getElementById('aiScanBtn').classList.remove('hidden');
+    }
+
+    function clearPhoto() {
+      currentPhotoBase64 = '';
+      document.getElementById('photoPreview').src = '';
+      document.getElementById('photoPreviewContainer').classList.add('hidden');
+      document.getElementById('photoButtons').classList.remove('hidden');
+      document.getElementById('aiScanBtn').classList.add('hidden');
+      document.getElementById('aiScanStatus').classList.add('hidden');
+      document.getElementById('cameraInput').value = '';
+      document.getElementById('galleryInput').value = '';
+    }
+
+    document.getElementById('cameraInput').addEventListener('change', (e) => handlePhotoSelected(e.target.files[0]));
+    document.getElementById('galleryInput').addEventListener('change', (e) => handlePhotoSelected(e.target.files[0]));
+    document.getElementById('removePhotoBtn').addEventListener('click', clearPhoto);
+
+    // ==================== GEMINI VISION OCR ====================
+    async function runGeminiReceiptOCR() {
+      const apiKey = (settings.geminiKey || '').trim();
+      const statusEl = document.getElementById('aiScanStatus');
+      if (!apiKey) {
+        statusEl.textContent = '請先到「設定備份」填入免費 Gemini API Key，或直接手動輸入金額。';
+        statusEl.className = 'text-xs text-center py-2 px-3 rounded-xl font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+      if (!currentPhotoBase64) return;
+
+      const btn = document.getElementById('aiScanBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-slate-900 border-t-transparent rounded-full spinner"></span><span>AI 正在辨識單據中...</span>';
+      statusEl.classList.add('hidden');
+
+      try {
+        const base64Data = currentPhotoBase64.split(',')[1];
+        const prompt = `請辨識這張消費單據／收據的內容，並只回傳純 JSON（不要 markdown 標記），格式如下：
+{
+  "amount": 數字(總金額，找不到填 0),
+  "merchant": "商戶或店名(繁體中文或英文，找不到填空字串)",
+  "date": "YYYY-MM-DD(找不到填今天 ${getTodayISO()})",
+  "category": "從以下選一個最適合的英文id: food, transport, shopping, grocery, entertainment, medical, bills, other",
+  "note": "簡短項目摘要(例如: 咖啡與三明治)"
+}`;
+
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
+              ]
+            }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+
+        if (!resp.ok) {
+          throw new Error(`API 錯誤 (${resp.status})`);
+        }
+        const data = await resp.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
+
+        if (parsed.amount && Number(parsed.amount) > 0) {
+          document.getElementById('amountInput').value = parsed.amount;
+        }
+        if (parsed.merchant) {
+          document.getElementById('merchantInput').value = parsed.merchant;
+        }
+        if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) {
+          document.getElementById('dateInput').value = parsed.date;
+        }
+        if (parsed.category && CATEGORIES.some(c => c.id === parsed.category)) {
+          formSelectedCategory = parsed.category;
+          renderCategoryGrid();
+        }
+        if (parsed.note) {
+          document.getElementById('noteInput').value = parsed.note;
+        }
+
+        statusEl.textContent = '✅ 已自動填入單據內容，請確認後儲存！';
+        statusEl.className = 'text-xs text-center py-2 px-3 rounded-xl font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        statusEl.classList.remove('hidden');
+      } catch (err) {
+        statusEl.textContent = `⚠️ 辨識失敗：${err.message}，請手動輸入金額。`;
+        statusEl.className = 'text-xs text-center py-2 px-3 rounded-xl font-medium bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        statusEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>✨ 重新用 AI 辨識單據</span>';
+      }
+    }
+
+    document.getElementById('aiScanBtn').addEventListener('click', runGeminiReceiptOCR);
+
+    document.getElementById('saveExpenseBtn').addEventListener('click', async () => {
+      const amount = parseFloat(document.getElementById('amountInput').value);
+      if (isNaN(amount) || amount <= 0) {
+        showToast('請輸入有效的消費金額');
+        document.getElementById('amountInput').focus();
+        return;
+      }
+
+      const dateVal = document.getElementById('dateInput').value || getTodayISO();
+      const editingId = document.getElementById('editingId').value;
+      const existing = editingId ? expenses.find(e => e.id === editingId) : null;
+
+      const item = {
+        id: editingId || `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        amount: Math.round(amount * 100) / 100,
+        category: formSelectedCategory,
+        merchant: document.getElementById('merchantInput').value.trim(),
+        date: dateVal,
+        note: document.getElementById('noteInput').value.trim(),
+        photo: currentPhotoBase64 || '',
+        createdAt: existing ? existing.createdAt : Date.now()
+      };
+
+      await dbPutExpense(item);
+      expenses = await dbGetAllExpenses();
+
+      const [y, m] = dateVal.split('-').map(Number);
+      if (y && m) {
+        currentYear = y;
+        currentMonth = m;
+        updateMonthLabel();
+      }
+
+      resetForm();
+      renderHome();
+      switchTab('home');
+      showToast(editingId ? '✅ 已更新消費記錄' : '✅ 已記錄這筆洗費');
+    });
+
+    // ==================== DETAIL MODAL ====================
+    function openDetailModal(id) {
+      const item = expenses.find(e => e.id === id);
+      if (!item) return;
+      activeModalExpenseId = id;
+      const info = getCategoryInfo(item.category);
+
+      document.getElementById('modalTitle').textContent = `${info.icon} ${item.merchant || info.name}`;
+      document.getElementById('modalBody').innerHTML = `
+        <div class="flex items-baseline justify-between py-2 border-b" style="border-color: rgba(255,255,255,0.08);">
+          <span class="text-slate-400 text-xs">消費金額</span>
+          <span class="text-2xl font-extrabold tabular-nums text-emerald-400">${settings.currency}${formatMoney(item.amount)}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div><span class="text-slate-400">分類：</span><span class="font-medium">${info.icon} ${info.name}</span></div>
+          <div><span class="text-slate-400">日期：</span><span class="font-medium tabular-nums">${item.date}</span></div>
+        </div>
+        ${item.note ? `<div class="text-xs"><span class="text-slate-400">備註：</span><span>${escapeHtml(item.note)}</span></div>` : ''}
+        ${item.photo ? `<div class="pt-1"><img src="${item.photo}" alt="單據照片" class="w-full rounded-xl border object-contain max-h-72 bg-black/40" style="border-color: rgba(52,211,153,0.3);" /></div>` : '<div class="text-xs text-slate-500 italic">此筆記錄沒有附帶單據照片</div>'}
+      `;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+      activeModalExpenseId = null;
+    }
+
+    document.getElementById('closeModalBtn').addEventListener('click', closeDetailModal);
+    document.getElementById('detailModal').addEventListener('click', (e) => {
+      if (e.target.id === 'detailModal') closeDetailModal();
+    });
+
+    document.getElementById('modalDeleteBtn').addEventListener('click', async () => {
+      if (!activeModalExpenseId) return;
+      if (!confirm('確定要刪除這筆消費記錄嗎？')) return;
+      await dbDeleteExpense(activeModalExpenseId);
+      expenses = await dbGetAllExpenses();
+      closeDetailModal();
+      renderHome();
+      showToast('🗑️ 已刪除記錄');
+    });
+
+    document.getElementById('modalEditBtn').addEventListener('click', () => {
+      const item = expenses.find(e => e.id === activeModalExpenseId);
+      if (!item) return;
+      closeDetailModal();
+
+      document.getElementById('editingId').value = item.id;
+      document.getElementById('formTitle').textContent = '編輯消費記錄';
+      document.getElementById('saveExpenseBtn').textContent = '💾 更新這筆洗費';
+      document.getElementById('amountInput').value = item.amount;
+      document.getElementById('merchantInput').value = item.merchant || '';
+      document.getElementById('dateInput').value = item.date || getTodayISO();
+      document.getElementById('noteInput').value = item.note || '';
+      formSelectedCategory = item.category || 'other';
+      renderCategoryGrid();
+      if (item.photo) setPhoto(item.photo);
+      else clearPhoto();
+
+      switchTab('add');
+    });
+
+    // ==================== SETTINGS & BACKUP ACTIONS ====================
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      settings.currency = document.getElementById('currencySelect').value;
+      settings.budget = parseFloat(document.getElementById('budgetInput').value) || 0;
+      saveSettings();
+      renderHome();
+      showToast('✅ 個人設定已儲存');
+    });
+
+    document.getElementById('saveKeyBtn').addEventListener('click', () => {
+      settings.geminiKey = document.getElementById('geminiKeyInput').value.trim();
+      saveSettings();
+      showToast('✅ Gemini API Key 已儲存於本機');
+    });
+
+    document.getElementById('clearKeyBtn').addEventListener('click', () => {
+      settings.geminiKey = '';
+      document.getElementById('geminiKeyInput').value = '';
+      saveSettings();
+      showToast('已清除 API Key');
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      if (expenses.length === 0) { showToast('目前沒有資料可匯出'); return; }
+      const header = ['日期', '分類', '商戶', '金額', '幣別', '備註', '是否有單據照片'];
+      const rows = expenses
+        .slice()
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+        .map(e => [
+          e.date,
+          getCategoryInfo(e.category).name,
+          `"${(e.merchant || '').replace(/"/g, '""')}"`,
+          e.amount,
+          settings.currency,
+          `"${(e.note || '').replace(/"/g, '""')}"`,
+          e.photo ? '是' : '否'
+        ].join(','));
+      const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\n');
+      downloadFile(csvContent, `expenses_${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('📊 已匯出 CSV 報表');
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const payload = { version: 1, exportedAt: new Date().toISOString(), settings, expenses };
+      downloadFile(JSON.stringify(payload), `snap_expense_backup_${getTodayISO()}.json`, 'application/json');
+      showToast('💾 已匯出完整備份');
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.expenses)) throw new Error('格式不正確');
+          for (const item of data.expenses) {
+            if (item.id && item.amount) {
+              await dbPutExpense(item);
+            }
+          }
+          if (data.settings) {
+            settings = { ...settings, ...data.settings };
+            saveSettings();
+            loadSettings();
+          }
+          expenses = await dbGetAllExpenses();
+          renderHome();
+          showToast(`✅ 成功還原 ${data.expenses.length} 筆記錄`);
+        } catch (err) {
+          showToast('⚠️ 備份檔讀取失敗');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('clearAllDataBtn').addEventListener('click', async () => {
+      if (!confirm('確定要刪除所有記帳資料與單據照片嗎？此動作無法復原！')) return;
+      await dbClearAll();
+      expenses = [];
+      renderHome();
+      showToast('已清除所有資料');
+    });
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // ==================== INIT ====================
+    (async function boot() {
+      await initDB();
+      loadSettings();
+      expenses = await dbGetAllExpenses();
+      updateMonthLabel();
+      resetForm();
+      renderHome();
+    })();
+  </script>
+</body>
+</html>
