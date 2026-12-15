@@ -2283,28 +2283,60 @@
           <button id="saveSettingsBtn" class="btn-primary-green">儲存個人設定</button>
         </div>
 
-        <!-- Gemini AI OCR Setup -->
+        <!-- Multi-Engine OCR Setup (HK-friendly, Free Local OCR by default) -->
         <div class="card" style="display:flex;flex-direction:column;gap:11px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;">
-            <div class="card-title-row">✨ AI 自動辨識發票</div>
-            <span id="apiKeyStatusBadge" class="delta-pill neutral" style="font-size:11px;padding:3px 9px;">未設定</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="card-title-row">✨ 發票自動辨識引擎</div>
+            <span id="apiKeyStatusBadge" class="delta-pill" style="font-size:11px;padding:3px 9px;">免費本機 OCR</span>
           </div>
-          <p style="margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.55;">
-            填入免費 <strong style="color:var(--text-primary);">Google Gemini API Key</strong> 後，掃描發票將自動辨識商戶、日期、總金額以及<strong>每一項商品明細與分類</strong>。
-          </p>
-          <input id="geminiKeyInput" type="password" placeholder="貼上 AIzaSy... 開頭的 Gemini API Key" class="field-input" style="font-family:monospace;font-size:12.5px;" />
+
+          <div>
+            <label class="field-label" for="ocrProviderSelect">選擇辨識方式（香港免翻牆可用）</label>
+            <select id="ocrProviderSelect" class="field-select">
+              <option value="local">🆓 本機免費 OCR（免 API Key・香港直接用）</option>
+              <option value="zhipu">🇨🇳 智譜 AI GLM-4V-Flash（香港可用・免費）</option>
+              <option value="openrouter">🌐 OpenRouter 視覺模型（香港可用・含免費）</option>
+              <option value="qwen">☁️ 阿里雲 Qwen-VL 通義千問（香港可用）</option>
+              <option value="custom">🔧 自訂 OpenAI 相容 API（任意端點）</option>
+              <option value="gemini">✨ Google Gemini（需非受限地區 / VPN）</option>
+            </select>
+          </div>
+
+          <!-- Local OCR Notice -->
+          <div id="ocrLocalNotice" style="background:#EAF3E3;border:1px solid rgba(46,90,54,0.16);border-radius:12px;padding:10px 12px;font-size:12px;color:#35523A;line-height:1.55;">
+            <strong>✅ 無需 API Key、無需 VPN！</strong><br/>
+            直接在您手機／電腦瀏覽器內執行繁中＋英文 OCR 辨識（Tesseract.js），自動擷取商戶、日期、商品明細與總金額。首次掃描會自動快取繁中語言包，照片 100% 不會上傳伺服器。
+          </div>
+
+          <!-- Cloud AI Fields (shown only when a cloud engine is selected) -->
+          <div id="ocrCloudFields" class="hidden" style="display:flex;flex-direction:column;gap:9px;">
+            <p id="ocrProviderDesc" style="margin:0;font-size:12px;color:var(--text-secondary);line-height:1.55;"></p>
+
+            <div id="ocrBaseUrlWrap" class="hidden">
+              <label class="field-label" for="ocrBaseUrlInput">API Endpoint URL</label>
+              <input id="ocrBaseUrlInput" type="url" placeholder="https://api.example.com/v1/chat/completions" class="field-input" style="font-family:monospace;font-size:12px;" />
+            </div>
+
+            <div id="ocrModelWrap" class="hidden">
+              <label class="field-label" for="ocrModelInput">視覺模型名稱 (Model)</label>
+              <input id="ocrModelInput" type="text" placeholder="例：glm-4v-flash" class="field-input" style="font-family:monospace;font-size:12px;" />
+            </div>
+
+            <div>
+              <label class="field-label" for="ocrApiKeyInput">API Key</label>
+              <input id="ocrApiKeyInput" type="password" placeholder="貼上 API Key" class="field-input" style="font-family:monospace;font-size:12.5px;" />
+            </div>
+
+            <details id="ocrGuideDetails" style="font-size:12px;color:var(--text-secondary);">
+              <summary id="ocrGuideSummary" style="cursor:pointer;font-weight:700;color:var(--green-dark);">如何取得免費 API Key？</summary>
+              <div id="ocrGuideBody" style="margin-top:6px;line-height:1.6;"></div>
+            </details>
+          </div>
+
           <div style="display:flex;gap:8px;">
-            <button id="saveKeyBtn" class="btn-primary-green" style="flex:1;">儲存 Key</button>
-            <button id="clearKeyBtn" class="btn-warm-secondary" style="padding:0 16px;">清除</button>
+            <button id="saveOcrBtn" class="btn-primary-green" style="flex:1;">儲存辨識設定</button>
+            <button id="clearOcrKeyBtn" class="btn-warm-secondary hidden" style="padding:0 16px;">清除 Key</button>
           </div>
-          <details style="font-size:12px;color:var(--text-secondary);">
-            <summary style="cursor:pointer;font-weight:700;color:var(--green-dark);">如何免費取得 Gemini API Key？</summary>
-            <ol style="margin:8px 0 0;padding-left:18px;line-height:1.65;">
-              <li>登入 Google AI Studio (aistudio.google.com)</li>
-              <li>點選左側 <strong>Get API key</strong> → <strong>Create API key</strong></li>
-              <li>複製貼到上方欄位並按「儲存 Key」即可使用</li>
-            </ol>
-          </details>
         </div>
 
         <!-- Backup & Demo -->
@@ -2535,6 +2567,12 @@
         </div>
 
         <div id="resItemsList" class="item-list"></div>
+
+        <!-- Optional Raw OCR Text Details -->
+        <details id="resRawOcrWrap" class="hidden" style="background:var(--bg-card);border:1px solid var(--border-warm);border-radius:14px;padding:10px 13px;font-size:12px;color:var(--text-secondary);">
+          <summary style="cursor:pointer;font-weight:700;color:var(--green-dark);">查看本機 OCR 原始辨識文字</summary>
+          <pre id="resRawOcrText" style="margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font-family:monospace;font-size:11.5px;color:var(--text-primary);background:var(--bg-app);padding:9px;border-radius:8px;max-height:180px;overflow-y:auto;"></pre>
+        </details>
       </div>
 
       <div class="result-footer">
@@ -2726,9 +2764,73 @@
       note: '',
       photo: '',
       items: [],
+      rawOcrText: '',
       isEditMode: false,
       status: 'done', // 'loading' | 'done' | 'manual'
       statusMessage: ''
+    };
+
+    const OCR_PROVIDERS = {
+      local: {
+        name: '本機免費 OCR',
+        badge: '免費本機 OCR',
+        needsKey: false
+      },
+      zhipu: {
+        name: '智譜 AI GLM-4V',
+        badge: '智譜 AI',
+        needsKey: true,
+        defaultUrl: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+        defaultModel: 'glm-4v-flash',
+        placeholder: '貼上智譜 AI API Key',
+        desc: '香港免 VPN 直接可用！內建免費的 glm-4v-flash 視覺模型，繁體中文與香港發票辨識準確度極高。',
+        guideSummary: '如何免費取得智譜 AI API Key？',
+        guideHtml: '<ol style="margin:4px 0 0;padding-left:18px;"><li>前往 <strong>open.bigmodel.cn</strong> 註冊登入（支援香港手機或電郵）</li><li>於右上角「API Key」建立金鑰並複製貼上</li><li>模型維持預設 <code>glm-4v-flash</code>（免費額度）即可</li></ol>'
+      },
+      openrouter: {
+        name: 'OpenRouter',
+        badge: 'OpenRouter',
+        needsKey: true,
+        defaultUrl: 'https://openrouter.ai/api/v1/chat/completions',
+        defaultModel: 'google/gemma-3-27b-it:free',
+        placeholder: '貼上 sk-or-v1-... 開頭的 OpenRouter Key',
+        desc: '香港直接可用！支援免費視覺模型（如 google/gemma-3-27b-it:free、qwen/qwen2.5-vl-72b-instruct:free）或任意付費模型。',
+        guideSummary: '如何取得 OpenRouter API Key？',
+        guideHtml: '<ol style="margin:4px 0 0;padding-left:18px;"><li>前往 <strong>openrouter.ai</strong> 用 Google / GitHub 登入</li><li>進入 <strong>Keys</strong> → <strong>Create Key</strong> 複製貼上</li><li>可維持免費視覺模型，或改成 <code>openai/gpt-4o-mini</code></li></ol>'
+      },
+      qwen: {
+        name: '阿里雲 Qwen-VL',
+        badge: '通義千問 VL',
+        needsKey: true,
+        defaultUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
+        defaultModel: 'qwen-vl-plus',
+        placeholder: '貼上 sk-... 開頭的 DashScope API Key',
+        desc: '香港免 VPN 直接可用！通義千問 Qwen-VL 視覺模型對中英混排的香港收據辨識表現優秀。',
+        guideSummary: '如何取得阿里雲百煉 API Key？',
+        guideHtml: '<ol style="margin:4px 0 0;padding-left:18px;"><li>前往 <strong>Model Studio (bailian.console.aliyun.com / modelstudio.console.alibabacloud.com)</strong></li><li>建立 API Key 並貼到上方（國際站預設端點已填好）</li></ol>'
+      },
+      custom: {
+        name: '自訂 OpenAI 相容 API',
+        badge: '自訂 AI',
+        needsKey: true,
+        defaultUrl: '',
+        defaultModel: '',
+        placeholder: '貼上 API Key（若本機免密可留空）',
+        desc: '支援任何 OpenAI Vision 相容端點（例如硅基流動 SiliconFlow、Groq、本機 Ollama 或自建代理）。',
+        guideSummary: '自訂端點填寫範例',
+        guideHtml: '<div style="margin-top:4px;">Endpoint 需為完整 <code>.../chat/completions</code> 路徑，並填入支援圖片輸入的視覺模型名稱。</div>'
+      },
+      gemini: {
+        name: 'Google Gemini',
+        badge: 'Gemini AI',
+        needsKey: true,
+        defaultUrl: '',
+        defaultModel: 'gemini-2.5-flash',
+        placeholder: '貼上 AIzaSy... 開頭的 Gemini API Key',
+        desc: 'Google Gemini 視覺辨識（注意：香港地區直連受限，需使用 VPN 或非受限網路）。',
+        guideSummary: '如何取得 Gemini API Key？',
+        guideHtml: '<ol style="margin:4px 0 0;padding-left:18px;"><li>登入 Google AI Studio (aistudio.google.com)</li><li>點選 <strong>Get API key</strong> → <strong>Create API key</strong></li></ol>'
+      }
     };
 
     // Preserved storage keys for 100% backward compatibility
@@ -2736,6 +2838,10 @@
     let settings = {
       currency: 'HK$',
       budget: 0,
+      ocrProvider: 'local',
+      ocrApiKey: '',
+      ocrBaseUrl: '',
+      ocrModel: '',
       geminiKey: ''
     };
 
@@ -2792,15 +2898,58 @@
     }
 
     // ==================== SETTINGS ====================
+    function getActiveOcrKey() {
+      if (settings.ocrProvider === 'gemini') {
+        return (settings.ocrApiKey || settings.geminiKey || '').trim();
+      }
+      return (settings.ocrApiKey || '').trim();
+    }
+
+    function syncOcrSettingsUI(providerId, resetDefaults = false) {
+      const pid = OCR_PROVIDERS[providerId] ? providerId : 'local';
+      const meta = OCR_PROVIDERS[pid];
+      const isLocal = pid === 'local';
+
+      document.getElementById('ocrLocalNotice').classList.toggle('hidden', !isLocal);
+      document.getElementById('ocrCloudFields').classList.toggle('hidden', isLocal);
+      document.getElementById('clearOcrKeyBtn').classList.toggle('hidden', isLocal);
+
+      if (!isLocal) {
+        document.getElementById('ocrProviderDesc').textContent = meta.desc || '';
+        document.getElementById('ocrApiKeyInput').placeholder = meta.placeholder || '貼上 API Key';
+        document.getElementById('ocrGuideSummary').textContent = meta.guideSummary || '設定說明';
+        document.getElementById('ocrGuideBody').innerHTML = meta.guideHtml || '';
+
+        const showUrl = pid === 'custom' || pid === 'qwen';
+        const showModel = pid !== 'gemini';
+        document.getElementById('ocrBaseUrlWrap').classList.toggle('hidden', !showUrl);
+        document.getElementById('ocrModelWrap').classList.toggle('hidden', !showModel);
+
+        if (resetDefaults) {
+          document.getElementById('ocrBaseUrlInput').value = meta.defaultUrl || '';
+          document.getElementById('ocrModelInput').value = meta.defaultModel || '';
+          document.getElementById('ocrApiKeyInput').value = pid === 'gemini' ? (settings.geminiKey || '') : (settings.ocrProvider === pid ? (settings.ocrApiKey || '') : '');
+        } else {
+          document.getElementById('ocrBaseUrlInput').value = settings.ocrBaseUrl || meta.defaultUrl || '';
+          document.getElementById('ocrModelInput').value = settings.ocrModel || meta.defaultModel || '';
+          document.getElementById('ocrApiKeyInput').value = pid === 'gemini' ? (settings.ocrApiKey || settings.geminiKey || '') : (settings.ocrApiKey || '');
+        }
+      }
+    }
+
     function loadSettings() {
       try {
         const raw = localStorage.getItem(SETTINGS_KEY);
         if (raw) settings = { ...settings, ...JSON.parse(raw) };
       } catch (e) {}
+      if (!OCR_PROVIDERS[settings.ocrProvider]) {
+        settings.ocrProvider = 'local';
+      }
       document.getElementById('currencySelect').value = settings.currency;
       document.getElementById('budgetInput').value = settings.budget || '';
-      document.getElementById('geminiKeyInput').value = settings.geminiKey || '';
+      document.getElementById('ocrProviderSelect').value = settings.ocrProvider;
       document.getElementById('manualCurrencyPrefix').textContent = settings.currency;
+      syncOcrSettingsUI(settings.ocrProvider, false);
       updateApiKeyBadge();
     }
 
@@ -2812,11 +2961,16 @@
 
     function updateApiKeyBadge() {
       const badge = document.getElementById('apiKeyStatusBadge');
-      if (settings.geminiKey && settings.geminiKey.trim().length > 10) {
-        badge.textContent = '已啟用';
+      const pid = settings.ocrProvider || 'local';
+      const meta = OCR_PROVIDERS[pid] || OCR_PROVIDERS.local;
+      if (pid === 'local') {
+        badge.textContent = '免費本機 OCR';
+        badge.className = 'delta-pill';
+      } else if (getActiveOcrKey().length > 6 || pid === 'custom') {
+        badge.textContent = `${meta.badge} 已啟用`;
         badge.className = 'delta-pill';
       } else {
-        badge.textContent = '未設定';
+        badge.textContent = `${meta.badge} 未填 Key`;
         badge.className = 'delta-pill neutral';
       }
     }
@@ -3035,8 +3189,11 @@
       } else if (budget > 0 && monthTotal >= budget * 0.8) {
         tips.push(`💡 本月預算已使用 ${Math.round((monthTotal / budget) * 100)}%，請留意開支。`);
       }
-      if (!settings.geminiKey || settings.geminiKey.trim().length <= 10) {
-        tips.push('✨ 尚未設定 Gemini API Key，可至「我的」填入免費 Key 啟用發票 AI 自動辨識。');
+      const pid = settings.ocrProvider || 'local';
+      if (pid === 'local') {
+        tips.push('🆓 已啟用「本機免費 OCR」，無需 API Key 與 VPN 即可掃描發票！如需更高精準度，可於「我的」切換智譜 AI 或 OpenRouter。');
+      } else if (!getActiveOcrKey() && pid !== 'custom') {
+        tips.push(`💡 目前選擇「${OCR_PROVIDERS[pid].name}」但尚未填寫 API Key，掃描時將自動改用免費本機 OCR。`);
       }
       if (tips.length === 0) {
         tips.push(`✅ 本月已記錄 ${monthCount} 筆消費，記帳習慣保持得很好！`);
@@ -3546,8 +3703,13 @@
     });
 
     document.getElementById('scanHelpBtn').addEventListener('click', () => {
-      const hasKey = settings.geminiKey && settings.geminiKey.trim().length > 10;
-      showToast(hasKey ? '✨ AI 辨識已啟用：對準發票按下黃色快門即可' : '💡 可至「我的」填入 Gemini Key 啟用自動辨識，或點下方體驗示範發票');
+      const pid = settings.ocrProvider || 'local';
+      const meta = OCR_PROVIDERS[pid] || OCR_PROVIDERS.local;
+      if (pid === 'local') {
+        showToast('🆓 目前使用「本機免費 OCR」（免 API Key・香港直接可用），對準發票拍下即可！');
+      } else {
+        showToast(`✨ 目前使用「${meta.name}」辨識，對準發票按下黃色快門即可！`);
+      }
     });
 
     document.getElementById('scanHistoryBtn').addEventListener('click', () => {
@@ -3665,7 +3827,434 @@
       proceedToRecognition(demoPhoto, true);
     });
 
-    // ==================== SCREEN 3: RECOGNITION RESULT ====================
+    // ==================== SCREEN 3: RECOGNITION RESULT & MULTI-ENGINE OCR ====================
+    let tesseractLoadPromise = null;
+    let tesseractWorkerPromise = null;
+
+    function loadTesseractLib() {
+      if (window.Tesseract) return Promise.resolve(window.Tesseract);
+      if (tesseractLoadPromise) return tesseractLoadPromise;
+      tesseractLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.onload = () => resolve(window.Tesseract);
+        script.onerror = () => {
+          tesseractLoadPromise = null;
+          reject(new Error('無法載入本機 OCR 元件，請檢查網路連線'));
+        };
+        document.head.appendChild(script);
+      });
+      return tesseractLoadPromise;
+    }
+
+    function preprocessReceiptForOCR(photoBase64) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1400;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxW) {
+            h = Math.round((h * maxW) / w);
+            w = maxW;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          try {
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            // Grayscale + gentle contrast boost for thermal paper receipts
+            for (let i = 0; i < d.length; i += 4) {
+              const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              const boosted = Math.max(0, Math.min(255, (gray - 128) * 1.38 + 132));
+              d[i] = d[i + 1] = d[i + 2] = boosted;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (e) {
+            resolve(photoBase64);
+          }
+        };
+        img.onerror = () => resolve(photoBase64);
+        img.src = photoBase64;
+      });
+    }
+
+    const HK_MERCHANTS = [
+      { re: /wellcome|惠\s*康/i, name: '惠康超級市場', category: 'grocery' },
+      { re: /parknshop|百\s*佳|fusion|taste/i, name: '百佳超級市場', category: 'grocery' },
+      { re: /7[\-\s]?eleven|7[\-\s]?11/i, name: '7-Eleven', category: 'grocery' },
+      { re: /circle\s*k|ok\s*便\s*利/i, name: 'OK 便利店', category: 'grocery' },
+      { re: /mannings|萬\s*寧/i, name: '萬寧 Mannings', category: 'grocery' },
+      { re: /watsons|屈\s*臣\s*氏/i, name: '屈臣氏 Watsons', category: 'grocery' },
+      { re: /aeon|永\s*旺/i, name: 'AEON 永旺', category: 'grocery' },
+      { re: /donki|don\s*don/i, name: 'DON DON DONKI', category: 'grocery' },
+      { re: /yata|一\s*田/i, name: '一田百貨', category: 'grocery' },
+      { re: /u\s*購|華\s*潤|vanguard/i, name: 'U購 select', category: 'grocery' },
+      { re: /starbucks|星\s*巴\s*克/i, name: '星巴克 Starbucks', category: 'food' },
+      { re: /pacific\s*coffee/i, name: 'Pacific Coffee', category: 'food' },
+      { re: /mcdonald|麥\s*當\s*勞/i, name: '麥當勞', category: 'food' },
+      { re: /kfc|肯\s*德\s*基/i, name: 'KFC 肯德基', category: 'food' },
+      { re: /大家樂|cafe\s*de\s*coral/i, name: '大家樂', category: 'food' },
+      { re: /大快活|fairwood/i, name: '大快活', category: 'food' },
+      { re: /美\s*心|maxim/i, name: '美心餐飲', category: 'food' },
+      { re: /壽\s*司\s*郎|sushiro/i, name: '壽司郎', category: 'food' },
+      { re: /譚\s*仔|tam\s*jai/i, name: '譚仔雲南米線', category: 'food' },
+      { re: /吉\s*野\s*家|yoshinoya/i, name: '吉野家', category: 'food' },
+      { re: /太\s*興|tai\s*hing/i, name: '太興', category: 'food' },
+      { re: /翠\s*華|tsui\s*wah/i, name: '翠華餐廳', category: 'food' },
+      { re: /薩\s*莉\s*亞|saizeriya/i, name: '薩莉亞', category: 'food' },
+      { re: /喜\s*茶|heytea/i, name: '喜茶 HEYTEA', category: 'food' },
+      { re: /港\s*鐵|mtr/i, name: '港鐵 MTR', category: 'transport' },
+      { re: /九\s*巴|kmb|citybus|城\s*巴/i, name: '巴士交通', category: 'transport' },
+      { re: /uber|的\s*士|taxi/i, name: '的士 / 網約車', category: 'transport' },
+      { re: /uniqlo|優\s*衣\s*庫/i, name: 'UNIQLO', category: 'shopping' },
+      { re: /ikea|宜\s*家/i, name: 'IKEA 宜家家居', category: 'shopping' },
+      { re: /sogo|崇\s*光/i, name: 'SOGO 崇光百貨', category: 'shopping' },
+      { re: /sasa|莎\s*莎/i, name: '莎莎 Sa Sa', category: 'shopping' },
+      { re: /誠\s*品|eslite/i, name: '誠品書店', category: 'other' },
+      { re: /戲\s*院|cinema|mcl|emperor|broadway/i, name: '戲院娛樂', category: 'entertainment' },
+      { re: /診\s*所|醫\s*院|藥\s*房|clinic|pharmacy/i, name: '醫療診所', category: 'medical' }
+    ];
+
+    function inferItemTag(name, defaultCategory) {
+      const s = String(name || '');
+      if (/蘋果|香蕉|橙|柑|橘|梨|提子|葡萄|士多啤梨|莓|芒果|西瓜|水果|果/.test(s)) return '水果';
+      if (/牛奶|鮮奶|豆奶|奶|拿鐵|latte|coffee|咖啡|茶|tea|可樂|水|汁|飲|汽水|啤酒|豆漿/i.test(s)) return '飲品';
+      if (/雞|牛|豬|魚|蝦|肉|蛋|海鮮|三文魚|豬扒|菜|生鮮|豆腐/.test(s)) return '生鮮食材';
+      if (/麵包|吐司|方包|餐包|croissant|米|麵|粉|飯|餃|饅頭|蛋糕/i.test(s)) return '主食';
+      if (/薯片|餅|糖|朱古力|零食|雪糕|堅果/.test(s)) return '零食';
+      if (/餐|拉麵|壽司|漢堡|炸雞|飯|湯|午餐|晚餐|早餐/.test(s)) return '餐飲';
+      if (/紙|洗|潔|皂|牙膏|沐浴|洗髮|清潔|電池|袋|膠/.test(s)) return '日用品';
+      if (defaultCategory === 'food') return '餐飲';
+      if (defaultCategory === 'grocery') return '日用品';
+      return '其他';
+    }
+
+    function normalizeOcrLine(line) {
+      return String(line || '')
+        .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        .replace(/[．。]/g, '.')
+        .replace(/[：]/g, ':')
+        .replace(/[＄]/g, '$')
+        .replace(/(\d)\s*\.\s*(\d{2})/g, '$1.$2')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function parseReceiptTextHK(rawText) {
+      const lines = String(rawText || '')
+        .split(/\r?\n/)
+        .map(normalizeOcrLine)
+        .filter(Boolean);
+      const fullText = lines.join('\n');
+
+      // 1. Merchant & Category
+      let merchant = '';
+      let category = 'other';
+      for (const m of HK_MERCHANTS) {
+        if (m.re.test(fullText)) {
+          merchant = m.name;
+          category = m.category;
+          break;
+        }
+      }
+      if (!merchant) {
+        const headerCandidate = lines.slice(0, 5).find(l =>
+          l.length >= 2 && l.length <= 28 &&
+          !/^\d[\d\s\-/:.]+$/.test(l) &&
+          !/電話|tel|addr|地址|編號|日期|date|receipt|invoice/i.test(l)
+        );
+        merchant = headerCandidate || '掃描發票';
+      }
+
+      // 2. Date & Time
+      let date = getTodayISO();
+      let time = getNowTimeHM();
+      const ymdMatch = fullText.match(/(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
+      const dmyMatch = fullText.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})\b/);
+      if (ymdMatch) {
+        date = `${ymdMatch[1]}-${String(ymdMatch[2]).padStart(2, '0')}-${String(ymdMatch[3]).padStart(2, '0')}`;
+      } else if (dmyMatch) {
+        date = `${dmyMatch[3]}-${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
+      }
+      const timeMatch = fullText.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+      if (timeMatch) {
+        time = `${String(timeMatch[1]).padStart(2, '0')}:${timeMatch[2]}`;
+      }
+
+      // 3. Total & Itemized Lines
+      const strongTotalRe = /(總\s*計|總\s*額|合\s*計|應\s*付|實\s*付|總\s*數|grand\s*total|net\s*total|amount\s*due|\btotal\b)/i;
+      const weakTotalRe = /(小\s*計|sub\s*total|八\s*達\s*通|octopus|visa|master|payme|fps|alipay|wechat|支付寶|微信)/i;
+      const ignoreItemRe = /(總\s*計|總\s*額|合\s*計|小\s*計|應\s*付|實\s*付|找\s*續|找\s*零|現\s*金|八\s*達\s*通|折\s*扣|優\s*惠|積\s*分|餘\s*額|電\s*話|編\s*號|日\s*期|total|subtotal|change|cash|octopus|visa|master|balance|saving|discount|tax|gst|vat|tel|phone|receipt|invoice|thank)/i;
+
+      let strongTotal = 0;
+      let weakTotal = 0;
+      let maxPrice = 0;
+      const items = [];
+
+      for (const line of lines) {
+        const pricesInLine = [...line.matchAll(/(?:HK\$|NT\$|US\$|MOP\$|\$)?\s*(\d{1,5}\.\d{2})\b/g)]
+          .map(m => parseFloat(m[1]))
+          .filter(v => !isNaN(v) && v > 0 && v < 100000);
+
+        if (pricesInLine.length === 0) continue;
+        const lastPrice = pricesInLine[pricesInLine.length - 1];
+        if (lastPrice > maxPrice) maxPrice = lastPrice;
+
+        if (strongTotalRe.test(line) && !/sub\s*total|小\s*計/i.test(line)) {
+          strongTotal = lastPrice;
+          continue;
+        }
+        if (weakTotalRe.test(line)) {
+          weakTotal = lastPrice;
+          continue;
+        }
+        if (ignoreItemRe.test(line)) continue;
+
+        // Parse product name before trailing price
+        const mItem = line.match(/^(.+?)\s+(?:HK\$|NT\$|US\$|MOP\$|\$)?\s*(\d{1,5}\.\d{2})\s*[A-Z\*#]?$/);
+        if (mItem) {
+          let itemName = mItem[1].replace(/^[\d\*\-#.]+\s*/, '').replace(/\s*[xX×]\s*\d+$/, '').trim();
+          const itemPrice = parseFloat(mItem[2]);
+          if (itemName.length >= 2 && !/^[\d\s\-/:.$]+$/.test(itemName) && itemPrice > 0) {
+            items.push({
+              name: itemName,
+              price: Math.round(itemPrice * 100) / 100,
+              tag: inferItemTag(itemName, category)
+            });
+          }
+        }
+      }
+
+      const itemsSum = Math.round(items.reduce((s, i) => s + i.price, 0) * 100) / 100;
+      let finalTotal = strongTotal || weakTotal || itemsSum || maxPrice || 0;
+
+      // Refine category if still 'other'
+      if (category === 'other' && items.length > 0) {
+        const foodCount = items.filter(i => ['餐飲', '飲品', '水果', '生鮮食材', '主食', '零食'].includes(i.tag)).length;
+        const groceryCount = items.filter(i => i.tag === '日用品').length;
+        if (groceryCount > 0 && items.length >= 3) category = 'grocery';
+        else if (foodCount > 0) category = 'food';
+      }
+
+      return {
+        merchant,
+        date,
+        time,
+        amount: Math.round(finalTotal * 100) / 100,
+        category,
+        note: items.slice(0, 3).map(i => i.name).join('、'),
+        items
+      };
+    }
+
+    async function runLocalTesseractOCR(photoBase64) {
+      draftResult.status = 'loading';
+      draftResult.rawOcrText = '';
+      draftResult.statusMessage = '正在啟動免費本機 OCR 引擎（免 API Key）...';
+      renderResultScreen();
+
+      try {
+        const Tesseract = await loadTesseractLib();
+        const processedImg = await preprocessReceiptForOCR(photoBase64);
+
+        const updateProgress = (m) => {
+          if (!m || !m.status) return;
+          const pct = Math.round((m.progress || 0) * 100);
+          if (m.status.includes('loading language')) {
+            draftResult.statusMessage = `首次載入繁中／英文辨識包（${pct}%，之後會自動快取）...`;
+          } else if (m.status.includes('initializing')) {
+            draftResult.statusMessage = `正在初始化本機辨識引擎（${pct}%）...`;
+          } else if (m.status.includes('recognizing')) {
+            draftResult.statusMessage = `正在辨識發票文字與金額（${pct}%）...`;
+          }
+          const subEl = document.getElementById('resStatusSub');
+          if (subEl) subEl.textContent = draftResult.statusMessage;
+        };
+
+        if (!tesseractWorkerPromise) {
+          tesseractWorkerPromise = Tesseract.createWorker('chi_tra+eng', 1, {
+            logger: updateProgress
+          });
+        }
+        const worker = await tesseractWorkerPromise;
+        const { data } = await worker.recognize(processedImg);
+        const rawText = (data && data.text) ? data.text.trim() : '';
+        draftResult.rawOcrText = rawText;
+
+        const parsed = parseReceiptTextHK(rawText);
+        draftResult.merchant = parsed.merchant;
+        draftResult.date = parsed.date;
+        draftResult.time = parsed.time;
+        draftResult.category = parsed.category;
+        draftResult.note = parsed.note;
+        draftResult.items = parsed.items;
+        draftResult.amount = parsed.amount;
+
+        if (draftResult.amount > 0) {
+          draftResult.status = 'done';
+          draftResult.statusMessage = draftResult.items.length > 0
+            ? `本機 OCR 完成：已提取 ${draftResult.items.length} 項商品（免 API Key）`
+            : '本機 OCR 已辨識商戶與總金額，可點「編輯」微調';
+          draftResult.isEditMode = false;
+        } else {
+          draftResult.status = 'manual';
+          draftResult.statusMessage = '照片較模糊，未自動讀到總金額，請檢查並手動補填';
+          draftResult.isEditMode = true;
+        }
+      } catch (err) {
+        tesseractWorkerPromise = null;
+        draftResult.status = 'manual';
+        draftResult.statusMessage = `本機 OCR 辨識失敗（${err.message}），請手動編輯填入`;
+        draftResult.isEditMode = true;
+      }
+      renderResultScreen();
+    }
+
+    function buildVisionPrompt() {
+      return `請仔細辨識這張消費發票／收據的內容，並只回傳純 JSON（不要任何 markdown 標記或額外說明），格式如下：
+{
+  "merchant": "商戶或店名（繁體中文或英文）",
+  "date": "YYYY-MM-DD（找不到填 ${getTodayISO()}）",
+  "time": "HH:MM（找不到填 ${getNowTimeHM()}）",
+  "amount": 總金額數字（找不到填 0）,
+  "category": "從以下選一個最適合的英文id: food, grocery, transport, entertainment, shopping, medical, bills, other",
+  "note": "簡短消費摘要",
+  "items": [
+    { "name": "商品名稱", "price": 單項金額數字, "tag": "從以下選一個中文標籤: 日用品, 生鮮食材, 水果, 主食, 飲品, 餐飲, 零食, 其他" }
+  ]
+}`;
+    }
+
+    function applyParsedReceiptJson(parsed, providerName) {
+      draftResult.merchant = parsed.merchant || '消費單據';
+      if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) draftResult.date = parsed.date;
+      if (parsed.time && /^\d{2}:\d{2}/.test(parsed.time)) draftResult.time = parsed.time.slice(0, 5);
+      if (parsed.category && CATEGORIES.some(c => c.id === parsed.category)) draftResult.category = parsed.category;
+      draftResult.note = parsed.note || '';
+      draftResult.items = Array.isArray(parsed.items)
+        ? parsed.items.filter(i => i && i.name).map(i => ({
+            name: String(i.name),
+            price: Number(i.price || 0),
+            tag: i.tag || '其他'
+          }))
+        : [];
+      const itemsSum = draftResult.items.reduce((s, i) => s + Number(i.price || 0), 0);
+      draftResult.amount = Number(parsed.amount || 0) > 0 ? Number(parsed.amount) : Math.round(itemsSum * 100) / 100;
+      draftResult.status = 'done';
+      draftResult.statusMessage = draftResult.items.length > 0
+        ? `${providerName} 辨識完成：已自動提取 ${draftResult.items.length} 項商品`
+        : `${providerName} 已辨識金額與商戶，可按「編輯」微調`;
+      draftResult.isEditMode = draftResult.amount <= 0;
+    }
+
+    function extractJsonObject(rawText) {
+      const cleaned = String(rawText || '').replace(/```json|```/gi, '').trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+      }
+      return JSON.parse(cleaned || '{}');
+    }
+
+    async function runOpenAIVisionOCR(photoBase64, providerId, apiKey) {
+      const meta = OCR_PROVIDERS[providerId];
+      const endpoint = (settings.ocrBaseUrl || meta.defaultUrl || '').trim();
+      const model = (settings.ocrModel || meta.defaultModel || '').trim();
+
+      if (!endpoint || !model) {
+        throw new Error('請先在「我的」填寫完整 Endpoint 與模型名稱');
+      }
+
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+      if (providerId === 'openrouter') {
+        headers['HTTP-Referer'] = window.location.origin;
+        headers['X-Title'] = '小帳本 Receipt Tracker';
+      }
+
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: buildVisionPrompt() },
+              { type: 'image_url', image_url: { url: photoBase64 } }
+            ]
+          }]
+        })
+      });
+
+      if (!resp.ok) {
+        throw new Error(`API 錯誤 (${resp.status})`);
+      }
+      const data = await resp.json();
+      const rawText = data?.choices?.[0]?.message?.content || '{}';
+      const parsed = extractJsonObject(rawText);
+      applyParsedReceiptJson(parsed, meta.name);
+    }
+
+    async function runGeminiItemizedOCR(photoBase64, apiKey) {
+      const base64Data = photoBase64.split(',')[1];
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: buildVisionPrompt() },
+              { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
+            ]
+          }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      if (!resp.ok) throw new Error(`Gemini 錯誤 (${resp.status}，香港地區需 VPN 或請改用本機免費 OCR)`);
+      const data = await resp.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = extractJsonObject(rawText);
+      applyParsedReceiptJson(parsed, 'Gemini AI');
+    }
+
+    async function runReceiptRecognition(photoBase64) {
+      const pid = settings.ocrProvider || 'local';
+      const meta = OCR_PROVIDERS[pid] || OCR_PROVIDERS.local;
+      const apiKey = getActiveOcrKey();
+
+      // Default keyless local OCR, or auto-fallback to local OCR if cloud provider has no key
+      if (pid === 'local' || (meta.needsKey && !apiKey && pid !== 'custom')) {
+        await runLocalTesseractOCR(photoBase64);
+        return;
+      }
+
+      draftResult.status = 'loading';
+      draftResult.rawOcrText = '';
+      draftResult.statusMessage = `正在使用 ${meta.name} 辨識發票商戶與商品明細...`;
+      renderResultScreen();
+
+      try {
+        if (pid === 'gemini') {
+          await runGeminiItemizedOCR(photoBase64, apiKey);
+        } else {
+          await runOpenAIVisionOCR(photoBase64, pid, apiKey);
+        }
+        renderResultScreen();
+      } catch (err) {
+        // Gracefully fall back to free local OCR so HK users are never stuck!
+        showToast(`雲端辨識受阻（${err.message}），自動切換免費本機 OCR...`);
+        await runLocalTesseractOCR(photoBase64);
+      }
+    }
+
     async function proceedToRecognition(photoBase64, isDemo) {
       stopCameraStream();
       document.getElementById('scanOverlay').classList.add('hidden');
@@ -3687,6 +4276,7 @@
             { name: '雞胸肉 (500g)', price: 45.00, tag: '生鮮食材' },
             { name: '麵包 (1包)', price: 22.50, tag: '主食' }
           ],
+          rawOcrText: '',
           isEditMode: false,
           status: 'done',
           statusMessage: '已自動提取 5 項商品'
@@ -3695,7 +4285,6 @@
         return;
       }
 
-      // Real photo
       draftResult = {
         merchant: '',
         date: getTodayISO(),
@@ -3705,88 +4294,14 @@
         note: '',
         photo: photoBase64,
         items: [],
+        rawOcrText: '',
         isEditMode: false,
         status: 'loading',
-        statusMessage: 'AI 正在讀取發票商戶、金額與商品明細...'
+        statusMessage: '正在準備辨識發票...'
       };
 
-      const apiKey = (settings.geminiKey || '').trim();
-      if (!apiKey) {
-        draftResult.status = 'manual';
-        draftResult.statusMessage = '未設定 Gemini API Key，請直接編輯填入金額';
-        draftResult.isEditMode = true;
-        renderResultScreen();
-        return;
-      }
-
       renderResultScreen();
-      await runGeminiItemizedOCR(photoBase64, apiKey);
-    }
-
-    async function runGeminiItemizedOCR(photoBase64, apiKey) {
-      draftResult.status = 'loading';
-      draftResult.statusMessage = 'AI 正在提取發票商戶與商品明細...';
-      renderResultScreen();
-
-      try {
-        const base64Data = photoBase64.split(',')[1];
-        const prompt = `請仔細辨識這張消費發票／收據的內容，並只回傳純 JSON（不要任何 markdown 標記），格式如下：
-{
-  "merchant": "商戶或店名（繁體中文或英文）",
-  "date": "YYYY-MM-DD（找不到填 ${getTodayISO()}）",
-  "time": "HH:MM（找不到填 ${getNowTimeHM()}）",
-  "amount": 總金額數字（找不到填 0）,
-  "category": "從以下選一個最適合的英文id: food, grocery, transport, entertainment, shopping, medical, bills, other",
-  "note": "簡短消費摘要",
-  "items": [
-    { "name": "商品名稱", "price": 單項金額數字, "tag": "從以下選一個中文標籤: 日用品, 生鮮食材, 水果, 主食, 飲品, 餐飲, 零食, 其他" }
-  ]
-}`;
-
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
-              ]
-            }],
-            generationConfig: { responseMimeType: 'application/json' }
-          })
-        });
-
-        if (!resp.ok) throw new Error(`API 錯誤 (${resp.status})`);
-        const data = await resp.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());
-
-        draftResult.merchant = parsed.merchant || '消費單據';
-        if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) draftResult.date = parsed.date;
-        if (parsed.time && /^\d{2}:\d{2}/.test(parsed.time)) draftResult.time = parsed.time.slice(0, 5);
-        if (parsed.category && CATEGORIES.some(c => c.id === parsed.category)) draftResult.category = parsed.category;
-        draftResult.note = parsed.note || '';
-        draftResult.items = Array.isArray(parsed.items)
-          ? parsed.items.filter(i => i && i.name).map(i => ({
-              name: String(i.name),
-              price: Number(i.price || 0),
-              tag: i.tag || '其他'
-            }))
-          : [];
-        const itemsSum = draftResult.items.reduce((s, i) => s + Number(i.price || 0), 0);
-        draftResult.amount = Number(parsed.amount || 0) > 0 ? Number(parsed.amount) : itemsSum;
-        draftResult.status = 'done';
-        draftResult.statusMessage = draftResult.items.length > 0
-          ? `已自動提取 ${draftResult.items.length} 項商品`
-          : '已辨識金額與商戶，可按「編輯」微調';
-        draftResult.isEditMode = draftResult.amount <= 0;
-      } catch (err) {
-        draftResult.status = 'manual';
-        draftResult.statusMessage = `辨識失敗（${err.message}），請手動編輯填入`;
-        draftResult.isEditMode = true;
-      }
-      renderResultScreen();
+      await runReceiptRecognition(photoBase64);
     }
 
     function renderResultScreen() {
@@ -3844,6 +4359,17 @@
         document.getElementById('resMerchantDate').textContent = `${draftResult.date} ${draftResult.time}`.trim();
         document.getElementById('resTotalAmount').textContent = `${settings.currency}${formatMoney(draftResult.amount)}`;
         document.getElementById('resEditBtnText').textContent = '編輯';
+      }
+
+      // Raw OCR Text Panel (for Local OCR inspection)
+      const rawWrap = document.getElementById('resRawOcrWrap');
+      const rawPre = document.getElementById('resRawOcrText');
+      if (draftResult.rawOcrText) {
+        rawWrap.classList.remove('hidden');
+        rawPre.textContent = draftResult.rawOcrText;
+      } else {
+        rawWrap.classList.add('hidden');
+        rawPre.textContent = '';
       }
 
       // Items List
@@ -3948,16 +4474,11 @@
     });
 
     document.getElementById('resultRescanBtn').addEventListener('click', () => {
-      const apiKey = (settings.geminiKey || '').trim();
-      if (!apiKey) {
-        showToast('請先至「我的」設定 Gemini API Key');
-        return;
-      }
       if (!draftResult.photo || draftResult.photo.startsWith('data:image/svg')) {
         showToast('請先拍攝或選取真實發票照片');
         return;
       }
-      runGeminiItemizedOCR(draftResult.photo, apiKey);
+      runReceiptRecognition(draftResult.photo);
     });
 
     document.getElementById('resConfirmBtn').addEventListener('click', async () => {
@@ -4383,16 +4904,30 @@
       showToast('✅ 個人設定已儲存');
     });
 
-    document.getElementById('saveKeyBtn').addEventListener('click', () => {
-      settings.geminiKey = document.getElementById('geminiKeyInput').value.trim();
-      saveSettings();
-      renderHome();
-      showToast('✅ Gemini API Key 已儲存於本機');
+    document.getElementById('ocrProviderSelect').addEventListener('change', (e) => {
+      syncOcrSettingsUI(e.target.value, true);
     });
 
-    document.getElementById('clearKeyBtn').addEventListener('click', () => {
+    document.getElementById('saveOcrBtn').addEventListener('click', () => {
+      const pid = document.getElementById('ocrProviderSelect').value;
+      const meta = OCR_PROVIDERS[pid] || OCR_PROVIDERS.local;
+      settings.ocrProvider = pid;
+      if (pid !== 'local') {
+        const keyVal = document.getElementById('ocrApiKeyInput').value.trim();
+        settings.ocrApiKey = keyVal;
+        settings.ocrBaseUrl = document.getElementById('ocrBaseUrlInput').value.trim() || meta.defaultUrl || '';
+        settings.ocrModel = document.getElementById('ocrModelInput').value.trim() || meta.defaultModel || '';
+        if (pid === 'gemini') settings.geminiKey = keyVal;
+      }
+      saveSettings();
+      renderHome();
+      showToast(pid === 'local' ? '✅ 已切換為「本機免費 OCR」（免 API Key）' : `✅ 已儲存 ${meta.name} 設定`);
+    });
+
+    document.getElementById('clearOcrKeyBtn').addEventListener('click', () => {
+      settings.ocrApiKey = '';
       settings.geminiKey = '';
-      document.getElementById('geminiKeyInput').value = '';
+      document.getElementById('ocrApiKeyInput').value = '';
       saveSettings();
       renderHome();
       showToast('已清除 API Key');
