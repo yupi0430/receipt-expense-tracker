@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#FAF6EE" />
   <meta name="description" content="小帳本 — 發票掃描、自動記帳、消費分析。本機私密儲存，支援 AI 辨識收據與多維度消費統計。" />
   <title>小帳本 — 發票掃描・自動記帳・消費分析</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232E5A36'/%3E%3Crect x='6' y='17' width='5' height='9' rx='1.5' fill='%23F6D01B'/%3E%3Crect x='13.5' y='12' width='5' height='14' rx='1.5' fill='%23F6D01B'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1.5' fill='%23F6D01B'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1138,6 +1139,145 @@
       justify-content: space-between;
       gap: 10px;
       box-shadow: 0 2px 8px rgba(84, 60, 30, 0.03);
+    }
+
+    /* Swipeable Product Row (Left = Delete, Right = Edit) */
+    .swipe-row {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: max-height 0.22s ease, opacity 0.2s ease, margin 0.2s ease;
+    }
+
+    .swipe-row.removing {
+      max-height: 0 !important;
+      opacity: 0;
+      margin-top: -9px;
+      pointer-events: none;
+    }
+
+    .swipe-actions-bg {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .swipe-bg-edit {
+      width: 45%;
+      background: var(--green-dark);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding-left: 18px;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .swipe-bg-delete {
+      position: absolute;
+      inset: 0;
+      background: #E03E36;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      opacity: 0;
+      transition: background 0.15s ease, opacity 0.12s ease;
+      pointer-events: none;
+    }
+
+    .swipe-row.swiping-left .swipe-bg-delete,
+    .swipe-row.delete-open .swipe-bg-delete {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .swipe-row.swiping-right .swipe-bg-edit {
+      opacity: 1;
+    }
+
+    .swipe-row.will-delete .swipe-bg-delete {
+      background: #C62828;
+    }
+
+    .swipe-delete-btn {
+      width: 40%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      background: transparent;
+      cursor: pointer;
+      transition: width 0.15s ease, transform 0.15s ease;
+    }
+
+    .swipe-row.will-delete .swipe-delete-btn {
+      width: 100%;
+    }
+
+    .swipe-row.will-delete .swipe-delete-btn svg {
+      transform: scale(1.2);
+    }
+
+    .swipe-front {
+      position: relative;
+      z-index: 2;
+      will-change: transform;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .swipe-row.dragging .swipe-front {
+      transition: none;
+    }
+
+    .swipe-row.delete-open .swipe-front {
+      transform: translateX(-40%);
+    }
+
+    .item-price-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .item-orig-price {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+
+    .item-promo-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--green-dark);
+      background: #E5F1DA;
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+
+    .swipe-hint-bar {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 2px 0 0;
     }
 
     .item-icon-circle {
@@ -3658,6 +3798,11 @@
         badge.classList.add('hidden');
       }
 
+      // Quietly pre-warm local OCR workers while user aims camera or picks receipt photo
+      if ((settings.ocrProvider || 'local') === 'local') {
+        warmupLocalOcrWorkers();
+      }
+
       // Attempt live camera stream
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
@@ -3798,18 +3943,17 @@
     });
 
     // Authentic Hong Kong Wellcome (惠康超級市場) reference receipt modeled on real receipt
+    // Promo discounts ($25/2 -15.00, $38/3 -22.00) are directly applied to the corresponding items!
     const DEMO_WELLCOME_ITEMS = [
-      { name: '奧利奧原味夾心曲奇 204G', price: 19.90, tag: '零食' },
-      { name: '熊井讚岐凍烏冬 230GM', price: 29.90, tag: '主食' },
-      { name: '御品皇魚肉燒賣 550GM', price: 27.00, tag: '生鮮食材' },
-      { name: '明治青提朱古力橡皮糖 108G', price: 27.90, tag: '零食' },
-      { name: '朝日食品絹豆腐 2連 150GM', price: 10.00, tag: '生鮮食材' },
-      { name: '高甜西瓜杯', price: 20.00, tag: '水果' },
-      { name: '御品皇牛筋丸 170G ×2', price: 40.00, tag: '生鮮食材' },
-      { name: '促銷優惠 ($25/2)', price: -15.00, tag: '優惠折扣' },
-      { name: '御品皇蝦餃 8PC ×2', price: 40.00, tag: '生鮮食材' },
-      { name: '御品皇珍珠雞 3PC', price: 20.00, tag: '生鮮食材' },
-      { name: '促銷優惠 ($38/3)', price: -22.00, tag: '優惠折扣' }
+      { name: '奧利奧原味夾心曲奇 204G', price: 19.90, qty: 1, tag: '零食' },
+      { name: '熊井讚岐凍烏冬 230GM', price: 29.90, qty: 1, tag: '主食' },
+      { name: '御品皇魚肉燒賣 550GM', price: 27.00, qty: 1, tag: '生鮮食材' },
+      { name: '明治青提朱古力橡皮糖 108G', price: 27.90, qty: 1, tag: '零食' },
+      { name: '朝日食品絹豆腐 2連 150GM', price: 10.00, qty: 1, tag: '生鮮食材' },
+      { name: '高甜西瓜杯', price: 20.00, qty: 1, tag: '水果' },
+      { name: '御品皇牛筋丸 170G ×2', price: 25.00, originalPrice: 40.00, discount: 15.00, promoLabel: '$25/2', qty: 2, tag: '生鮮食材' },
+      { name: '御品皇蝦餃 8PC ×2', price: 25.33, originalPrice: 40.00, discount: 14.67, promoLabel: '$38/3', qty: 2, tag: '生鮮食材' },
+      { name: '御品皇珍珠雞 3PC', price: 12.67, originalPrice: 20.00, discount: 7.33, promoLabel: '$38/3', qty: 1, tag: '生鮮食材' }
     ];
 
     function createDemoReceiptImage() {
@@ -3878,6 +4022,7 @@
     let tesseractLoadPromise = null;
     let tesseractChiWorkerPromise = null;
     let tesseractEngWorkerPromise = null;
+    let activeOcrLogger = null;
 
     function loadTesseractLib() {
       if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -3893,6 +4038,40 @@
         document.head.appendChild(script);
       });
       return tesseractLoadPromise;
+    }
+
+    function ensureLocalOcrWorkers() {
+      return loadTesseractLib().then((Tesseract) => {
+        if (!tesseractChiWorkerPromise) {
+          tesseractChiWorkerPromise = (async () => {
+            const w = await Tesseract.createWorker('chi_tra', 1, {
+              logger: (m) => { if (activeOcrLogger) activeOcrLogger('繁中發票', m); }
+            });
+            await w.setParameters({
+              tessedit_pageseg_mode: '6',
+              preserve_interword_spaces: '1'
+            });
+            return w;
+          })().catch(err => { tesseractChiWorkerPromise = null; throw err; });
+        }
+        if (!tesseractEngWorkerPromise) {
+          tesseractEngWorkerPromise = (async () => {
+            const w = await Tesseract.createWorker('eng', 1, {
+              logger: (m) => { if (activeOcrLogger) activeOcrLogger('金額數字', m); }
+            });
+            await w.setParameters({
+              tessedit_pageseg_mode: '6',
+              tessedit_char_whitelist: '0123456789.-$:,/ '
+            });
+            return w;
+          })().catch(err => { tesseractEngWorkerPromise = null; throw err; });
+        }
+        return Promise.all([tesseractChiWorkerPromise, tesseractEngWorkerPromise]);
+      });
+    }
+
+    function warmupLocalOcrWorkers() {
+      ensureLocalOcrWorkers().catch(() => {});
     }
 
     // Tight paper auto-crop + grayscale autocontrast + unsharp mask + white padding + right price strip
@@ -3947,8 +4126,8 @@
             }
             const cropW = Math.max(80, cropRight - cropLeft);
 
-            // Step 2: Resize paper region to ~1050px wide (optimal for thermal Chinese dot-matrix text)
-            const targetW = 1050;
+            // Step 2: Resize paper region to ~1120px wide with clean 1%..99% autocontrast (keeps 9/8 and Chinese strokes intact)
+            const targetW = 1120;
             const scale = targetW / cropW;
             const rw = Math.round(cropW * scale);
             const rh = Math.round(origH * scale);
@@ -3976,10 +4155,9 @@
               hist[g]++;
             }
 
-            // 1%..99% percentile autocontrast stretch
             let low = 0, high = 255, acc = 0;
             const lowCut = totalPx * 0.01;
-            const highCut = totalPx * 0.99;
+            const highCut = totalPx * 0.01;
             for (let v = 0; v < 256; v++) {
               acc += hist[v];
               if (acc >= lowCut) { low = v; break; }
@@ -3987,41 +4165,29 @@
             acc = 0;
             for (let v = 255; v >= 0; v--) {
               acc += hist[v];
-              if (acc >= totalPx - highCut) { high = v; break; }
+              if (acc >= highCut) { high = v; break; }
             }
             const span = Math.max(30, high - low);
-            const stretched = new Uint8ClampedArray(totalPx);
             for (let p = 0; p < totalPx; p++) {
-              stretched[p] = Math.max(0, Math.min(255, Math.round(((gray[p] - low) * 255) / span)));
-            }
-
-            // Lightweight 3x3 unsharp mask to sharpen thermal ink edges without breaking strokes
-            const cw = canvas.width;
-            const ch = canvas.height;
-            for (let y = 1; y < ch - 1; y++) {
-              for (let x = 1; x < cw - 1; x++) {
-                const p = y * cw + x;
-                const blur = (
-                  stretched[p - cw - 1] + stretched[p - cw] + stretched[p - cw + 1] +
-                  stretched[p - 1] + stretched[p] + stretched[p + 1] +
-                  stretched[p + cw - 1] + stretched[p + cw] + stretched[p + cw + 1]
-                ) / 9;
-                const sharp = Math.max(0, Math.min(255, Math.round(stretched[p] + (stretched[p] - blur) * 0.9)));
-                const idx = p * 4;
-                d[idx] = d[idx + 1] = d[idx + 2] = sharp;
-                d[idx + 3] = 255;
-              }
+              const val = Math.max(0, Math.min(255, Math.round(((gray[p] - low) * 255) / span)));
+              const idx = p * 4;
+              d[idx] = d[idx + 1] = d[idx + 2] = val;
+              d[idx + 3] = 255;
             }
             ctx.putImageData(imgData, 0, 0);
 
-            // Step 3: Crop right 42% strip for clean digit-only English OCR pass
-            const rx = Math.floor(cw * 0.58);
+            // Step 3: Crop right 30% pure price column (x >= 0.70) so quantity column "1" never merges into "20.00" -> "120.00"
+            const cw = canvas.width;
+            const ch = canvas.height;
+            const rx = Math.floor(cw * 0.70);
             const rStripW = cw - rx;
             const rightCanvas = document.createElement('canvas');
-            rightCanvas.width = rStripW;
+            rightCanvas.width = rStripW + 20;
             rightCanvas.height = ch;
             const rctx = rightCanvas.getContext('2d');
-            rctx.drawImage(canvas, rx, 0, rStripW, ch, 0, 0, rStripW, ch);
+            rctx.fillStyle = '#FFFFFF';
+            rctx.fillRect(0, 0, rightCanvas.width, ch);
+            rctx.drawImage(canvas, rx, 0, rStripW, ch, 10, 0, rStripW, ch);
 
             resolve({
               fullDataUrl: canvas.toDataURL('image/png'),
@@ -4114,64 +4280,169 @@
 
     function cleanItemName(rawName) {
       return String(rawName || '')
-        .replace(/^[\|\[\](){}.,:;'"、，。•·]+\s*/, '')
-        .replace(/\s*[\|\[\](){}.,:;'"、，。•·]+$/, '')
-        // Fix frequent thermal receipt OCR unit confusions
-        .replace(/(\d+)(?:0GM|6M|0M)\b/gi, '$1GM')
-        .replace(/\b(\d+)PC\./gi, '$1PC')
-        .replace(/卻品皇|仰品皇|件品皇|若品皇|條品皇|伯品皇/g, '御品皇')
+        .replace(/^[\|\[\](){}.,:;'"!！_、，。•·]+\s*/, '')
+        .replace(/\s*[\|\[\](){}.,:;'"!！_、，。•·]+$/, '')
+        // Fix frequent thermal receipt OCR unit & character confusions (preserving valid 230GM/550GM/150GM)
+        .replace(/(\d{2,3})00GM\b/gi, '$10GM')
+        .replace(/(\d{2,3})[60]M\b/gi, '$1GM')
+        .replace(/\b(\d+)PC[t.]/gi, '$1PC')
+        .replace(/卻品皇|仰品皇|件品皇|若品皇|條品皇|伯品皇|佃品皇|伽品皇|作品皇|和品皇|仙品皇|銜品舉|銜品皇/g, '御品皇')
         .replace(/珍珠難/g, '珍珠雞')
-        .replace(/妃利奧|鼠利妃|刀利與|尋利與/g, '奧利奧')
+        .replace(/魚肉燒實/g, '魚肉燒賣')
+        .replace(/妃利奧|妃利與|鼠利妃|鼠利與|刀利與|尋利與|與利與|奧利與/g, '奧利奧')
+        .replace(/明治玥提|明治表提/g, '明治青提')
+        .replace(/朝晶食品/g, '朝日食品')
         .replace(/西挫杯|西惟杯/g, '西瓜杯')
-        .replace(/讚賤章人烏冬|讚央沫人烏冬|讀農章人烏冬/g, '讚岐凍烏冬')
-        .replace(/媽豆腐|生豆腐|和豆腐/g, '絹豆腐')
+        .replace(/讚賤章人烏冬|讚央沫人烏冬|讀農章人烏冬|讚岐闌烏冬|讚岐課人烏冬/g, '讚岐凍烏冬')
+        .replace(/媽豆腐|生豆腐|和豆腐|旭豆腐/g, '絹豆腐')
         .replace(/\s+/g, ' ')
         .trim();
     }
 
-    // Merge Pass 1 (chi_tra lines) with Pass 2 (eng right-strip lines) using vertical Y overlap
-    function mergeDualPassOcrLines(chiLines, engRightLines) {
+    // Dual-pass optimal 1-to-1 Y-aligned merge using pure right-30% price strip (x >= 0.70):
+    // - Keeps wrapped-name lines clean (no right price within vertical tolerance)
+    // - Isolates left product name (x0 < 0.59) and middle quantity (0.59..0.72) from chi_tra words
+    // - Attaches 100% pure decimal price from eng right-strip (fixes 120.00 -> 20.00, 1.29 -> 29.90, 187.70 -> 197.70)
+    function mergeDualPassOcrLines(chiLines, engRightLines, fullWidth = 0) {
       if (!Array.isArray(chiLines) || chiLines.length === 0) return [];
-      const rightValid = (engRightLines || [])
-        .map(l => {
+      const inferredW = fullWidth || Math.max(...chiLines.map(l => (l.bbox ? l.bbox.x1 : 0)), 1);
+
+      const leftItems = chiLines.map((l, idx) => {
+        const text = normalizeOcrLine(l.text || '');
+        const bbox = l.bbox || null;
+        const cy = bbox ? (bbox.y0 + bbox.y1) / 2 : 0;
+        const h = bbox ? Math.max(16, bbox.y1 - bbox.y0) : 24;
+        const reachesRightCol = !bbox || bbox.x1 >= inferredW * 0.64;
+        return { idx, text, bbox, words: l.words || null, cy, h, reachesRightCol };
+      });
+
+      const rightItems = (engRightLines || [])
+        .map((l, idx) => {
           const txt = normalizeOcrLine(l.text || '');
-          const cy = l.bbox ? (l.bbox.y0 + l.bbox.y1) / 2 : 0;
-          const h = l.bbox ? Math.max(14, l.bbox.y1 - l.bbox.y0) : 24;
+          const bbox = l.bbox || null;
+          const cy = bbox ? (bbox.y0 + bbox.y1) / 2 : 0;
+          const h = bbox ? Math.max(16, bbox.y1 - bbox.y0) : 26;
           const priceMatch = txt.match(/(-?\d{1,5}\.\d{2})\b/);
           const qtyPriceMatch = txt.match(/(?:^|\s)(\d{1,2})\s+(-?\d{1,5}\.\d{2})\b/);
-          return { txt, cy, h, price: priceMatch ? priceMatch[1] : null, qty: qtyPriceMatch ? qtyPriceMatch[1] : null };
+          return {
+            idx, txt, cy, h,
+            price: priceMatch ? priceMatch[1] : null,
+            qty: qtyPriceMatch ? qtyPriceMatch[1] : null
+          };
         })
         .filter(r => r.price !== null);
 
-      const usedRight = new Set();
-      return chiLines.map(l => {
-        const text = normalizeOcrLine(l.text || '');
-        if (!text) return '';
-        const hasDecimal = /-?\d{1,5}\.\d{2}\b/.test(text);
-        if (hasDecimal || !l.bbox || rightValid.length === 0) return text;
-
-        const cy = (l.bbox.y0 + l.bbox.y1) / 2;
-        const h = Math.max(16, l.bbox.y1 - l.bbox.y0);
-        let bestIdx = -1;
-        let bestDist = Infinity;
-        for (let i = 0; i < rightValid.length; i++) {
-          if (usedRight.has(i)) continue;
-          const d = Math.abs(cy - rightValid[i].cy);
-          // Tight vertical tolerance so tilted receipts patch ONLY the same row (not adjacent rows)
-          if (d <= Math.max(h, rightValid[i].h) * 0.65 && d < bestDist) {
-            bestDist = d;
-            bestIdx = i;
+      const pairs = [];
+      for (const L of leftItems) {
+        if (!L.text || !L.bbox || !L.reachesRightCol) continue;
+        for (const R of rightItems) {
+          const dist = Math.abs(L.cy - R.cy);
+          const maxTol = Math.max(24, Math.min(L.h, R.h) * 0.72);
+          if (dist <= maxTol) {
+            pairs.push({ li: L.idx, ri: R.idx, dist });
           }
         }
-        if (bestIdx >= 0) {
-          usedRight.add(bestIdx);
-          const r = rightValid[bestIdx];
-          // Strip mangled trailing price token (e.g. "[00", "197,.衝") before appending clean right-strip price
-          const cleanedLeft = text.replace(/\s*(?:\[\d{1,3}|1?\d{1,4}[.,]+\S*|\|\s*\d*)$/, '').trim();
-          return `${cleanedLeft} ${r.qty ? r.qty + ' ' : ''}${r.price}`.trim();
+      }
+      pairs.sort((a, b) => a.dist - b.dist);
+
+      const matchedLeftToRight = new Map();
+      const usedRight = new Set();
+      for (const p of pairs) {
+        if (matchedLeftToRight.has(p.li) || usedRight.has(p.ri)) continue;
+        matchedLeftToRight.set(p.li, p.ri);
+        usedRight.add(p.ri);
+      }
+
+      const rightByIdx = new Map(rightItems.map(r => [r.idx, r]));
+
+      return leftItems.map(L => {
+        if (!L.text) return '';
+        if (!matchedLeftToRight.has(L.idx)) {
+          return L.text;
         }
-        return text;
+        const R = rightByIdx.get(matchedLeftToRight.get(L.idx));
+        let leftPart = '';
+        let qtyVal = R.qty || '';
+
+        if (Array.isArray(L.words) && L.words.length > 0) {
+          const leftWords = L.words
+            .filter(w => w.bbox && w.bbox.x0 < inferredW * 0.60)
+            .map(w => w.text || '')
+            .join(' ');
+          leftPart = normalizeOcrLine(leftWords);
+
+          if (!qtyVal) {
+            const qtyZoneText = L.words
+              .filter(w => w.bbox && w.bbox.x0 >= inferredW * 0.58 && w.bbox.x0 < inferredW * 0.73)
+              .map(w => w.text || '')
+              .join(' ');
+            const qm = qtyZoneText.match(/\b([1-9]|[1-4]\d)\b/);
+            if (qm) qtyVal = qm[1];
+          }
+        } else {
+          leftPart = L.text
+            .replace(/\s+(?:\d{1,2}\s+)?(?:HK\$|\$)?\s*-?\d{1,5}\.\d{2}\s*[^\s]*$/, '')
+            .replace(/\s*(?:\[\d{1,3}|1?\d{1,4}[.,]+\S*|\|\s*\d*|!)$/, '')
+            .trim();
+        }
+
+        if (qtyVal) {
+          leftPart = leftPart.replace(/\s+\d{1,2}$/, '').trim();
+        }
+        return `${leftPart} ${qtyVal ? qtyVal + ' ' : ''}${R.price}`.trim();
       }).filter(Boolean);
+    }
+
+    // Automatically deduct promo discount lines (e.g. "$25/2 -15.00" or "$38/3 -22.00")
+    // directly onto the preceding product(s) so net prices match what was actually paid!
+    function applyPromoDiscountToItems(items, discountAbs, promoLabel) {
+      if (!items.length || discountAbs <= 0) return false;
+
+      let targetQty = 0;
+      const bundleMatch = String(promoLabel || '').match(/\/\s*(\d{1,2})\b/);
+      if (bundleMatch) targetQty = parseInt(bundleMatch[1], 10);
+
+      const targets = [];
+      let qtySum = 0;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (it.price <= 0) continue;
+        targets.unshift(it);
+        qtySum += (it.qty || 1);
+        if (targetQty <= 0 || qtySum >= targetQty) break;
+        if (targets.length >= 4) break;
+      }
+
+      const combinedPrice = targets.reduce((s, it) => s + Number(it.price || 0), 0);
+      if (targets.length === 0 || combinedPrice <= discountAbs) return false;
+
+      if (targets.length === 1) {
+        const t = targets[0];
+        if (!t.originalPrice) t.originalPrice = t.price;
+        t.discount = Math.round(((t.discount || 0) + discountAbs) * 100) / 100;
+        t.price = Math.round((t.price - discountAbs) * 100) / 100;
+        if (promoLabel) t.promoLabel = promoLabel;
+        return true;
+      }
+
+      let remainingCents = Math.round(discountAbs * 100);
+      const shares = targets.map(t => Math.floor(((t.price / combinedPrice) * discountAbs) * 100));
+      let allocated = shares.reduce((s, c) => s + c, 0);
+      let diffCents = remainingCents - allocated;
+      let maxIdx = 0;
+      for (let i = 1; i < targets.length; i++) {
+        if (targets[i].price > targets[maxIdx].price) maxIdx = i;
+      }
+      shares[maxIdx] += diffCents;
+
+      targets.forEach((t, i) => {
+        const dAmt = shares[i] / 100;
+        if (!t.originalPrice) t.originalPrice = t.price;
+        t.discount = Math.round(((t.discount || 0) + dAmt) * 100) / 100;
+        t.price = Math.round((t.price - dAmt) * 100) / 100;
+        if (promoLabel) t.promoLabel = promoLabel;
+      });
+      return true;
     }
 
     function parseReceiptTextHK(rawText) {
@@ -4228,12 +4499,12 @@
         }
       }
 
-      // 3. Totals & Itemized Lines
-      const netPayableRe = /(實際應付|應付金額|實付金額|實付|net\s*total|amount\s*due|grand\s*total)/i;
-      const grossTotalRe = /(總金額|總計|合計|總額|總數|\btotal\b)/i;
-      const promoTotalRe = /(促銷優惠|促錨優惠|優惠總金額|優惠券優惠|折扣總額|total\s*saving|discount)/i;
+      // 3. Totals & Itemized Lines (fuzzy OCR-tolerant boundaries!)
+      const netPayableRe = /(實[際原]?[應慮]?付|[應慮]付[金全][額領類客各]?|實付[金全]?[額領客]?|net\s*total|amount\s*due|grand\s*total)/i;
+      const grossTotalRe = /([總縮縫][金全][額領類客各]?|總[計許]|合[計許]|總[額領客]|總數|\btotal\b)/i;
+      const promoTotalRe = /([促便][銷錨鎖][優愛][惠庵]|[優愛][惠庵]券?[總縮繡]?[金全]?[額領客]?|折扣總|total\s*saving)/i;
       const paymentRe = /(master|visa|amex|unionpay|八達通|octopus|payme|fps|alipay|wechat|支付寶|微信|現金|cash)/i;
-      const summaryBoundaryRe = /(總金額|總計|合計|小計|實際應付|應付金額|促銷優惠|促錨優惠|優惠券|抹零|subtotal|total|master|visa|octopus|八達通|yuu\s*id|截至上單|電子印花)/i;
+      const summaryBoundaryRe = /([總縮縫][金全][額領類客各]?|總[計許]|合[計許]|小[計許]|實[際原]?[應慮]?付|[應慮]付[金全][額領客]?|[促便][銷錨鎖][優愛][惠庵]|[優愛][惠庵]券|抹[零夫堆]|subtotal|total|master|visa|octopus|八達通|yuu\s*id|截至上單|電子印花)/i;
       const headerMetaRe = /(well?come|惠康|百佳|parknshop|大角咀|電話|tel|addr|地址|交易編號|日期|date|receipt|invoice|\*{4,})/i;
 
       let netPayableTotal = 0;
@@ -4245,7 +4516,6 @@
       const items = [];
 
       for (const line of lines) {
-        // Extract signed decimal prices on this line
         const priceMatches = [...line.matchAll(/(?:HK\$|NT\$|US\$|MOP\$|\$)?\s*(-?\d{1,5}\.\d{2})\b/g)];
         const prices = priceMatches
           .map(m => parseFloat(m[1]))
@@ -4266,7 +4536,7 @@
           if (lastPrice !== null && Math.abs(lastPrice) > 0) promoTotal = Math.abs(lastPrice);
           continue;
         }
-        if (grossTotalRe.test(line) && !/小計|subtotal/i.test(line)) {
+        if (grossTotalRe.test(line) && !/小[計許]|subtotal/i.test(line)) {
           inSummarySection = true;
           pendingWrappedName = '';
           if (lastPrice && lastPrice > 0) grossTotal = lastPrice;
@@ -4284,7 +4554,6 @@
           continue;
         }
 
-        // Do not parse items once we've entered the summary/footer section
         if (inSummarySection) continue;
         if (headerMetaRe.test(line)) {
           pendingWrappedName = '';
@@ -4305,23 +4574,26 @@
         const promoLineMatch = line.match(/^(.+?)\s+(?:HK\$|\$)?\s*(-\d{1,5}\.\d{2})\b/);
         if (promoLineMatch || lastPrice < 0) {
           pendingWrappedName = '';
-          const promoVal = -Math.abs(lastPrice);
+          const discountAbs = Math.abs(lastPrice);
           const labelPart = promoLineMatch ? promoLineMatch[1].replace(/^[:\s|]+/, '').trim() : '';
-          const promoName = labelPart ? `促銷優惠 (${labelPart})` : '促銷優惠';
-          items.push({
-            name: promoName,
-            price: Math.round(promoVal * 100) / 100,
-            tag: '優惠折扣'
-          });
+          // Deduct directly onto preceding product(s) instead of creating a stray negative item!
+          const applied = applyPromoDiscountToItems(items, discountAbs, labelPart);
+          if (!applied) {
+            items.push({
+              name: labelPart ? `促銷優惠 (${labelPart})` : '促銷優惠',
+              price: Math.round(-discountAbs * 100) / 100,
+              qty: 1,
+              tag: '優惠折扣'
+            });
+          }
           continue;
         }
 
-        // Standard product line: [name] [optional qty 1..99] [price]
+        // Standard product line: [name] [optional qty 1..50] [price]
         const beforePrice = line.slice(0, priceMatches[priceMatches.length - 1].index).trim();
         let qty = 1;
         let namePart = beforePrice;
 
-        // Extract trailing quantity column (e.g. "奧利奧原味夾心曲奇204G 1" or "御品皇牛筋丸170G 2")
         const qtyMatch = beforePrice.match(/^(.*?)\s+(\d{1,2})$/);
         if (qtyMatch && parseInt(qtyMatch[2], 10) >= 1 && parseInt(qtyMatch[2], 10) <= 50) {
           namePart = qtyMatch[1].trim();
@@ -4331,24 +4603,44 @@
           namePart = '';
         }
 
-        // Merge with wrapped previous line if current namePart is very short (e.g., "G", "t", "ML", "")
+        // Merge with wrapped previous line if current namePart is very short (e.g., "G", "t", "t 1 _", "")
         let mergedName = cleanItemName(namePart);
-        if (pendingWrappedName && mergedName.length <= 4) {
-          const suffix = (/^[GgMmLl]$/.test(mergedName) || mergedName === 't') ? 'G' : mergedName;
+        if (pendingWrappedName && (mergedName.length <= 4 || /^[A-Za-z]\s*\d?$/.test(mergedName))) {
+          const suffix = (/^[GgMmLl]$/.test(mergedName) || /^t\b/i.test(mergedName)) ? 'G' : mergedName;
           mergedName = cleanItemName(`${pendingWrappedName}${suffix}`);
           pendingWrappedName = '';
         } else {
           pendingWrappedName = '';
         }
 
-        // Guard against stray garbage fragments (like "er" from "Master")
-        if (mergedName.length >= 2 && !/^[\d\s\-/:.$]+$/.test(mergedName) && lastPrice > 0) {
+        // Guard against tiny OCR noise fragments (like "er", "t 1", "Ks")
+        const meaningfulChars = mergedName.replace(/[\s\d\-/:.$_!！\[\]|]+/g, '');
+        if (mergedName.length >= 2 && meaningfulChars.length >= 2 && lastPrice > 0) {
           if (qty > 1) mergedName = `${mergedName} ×${qty}`;
           items.push({
             name: mergedName,
             price: Math.round(lastPrice * 100) / 100,
+            qty,
             tag: inferItemTag(mergedName, category)
           });
+        }
+      }
+
+      // Mathematical Total Guard: even if OCR severely garbled "總金額" or "實際應付金額",
+      // strip any trailing row whose price equals the gross or net sum of preceding items!
+      while (items.length >= 2) {
+        const last = items[items.length - 1];
+        const prevNetSum = items.slice(0, -1).reduce((s, i) => s + Number(i.price || 0), 0);
+        const prevGrossSum = items.slice(0, -1).reduce((s, i) => s + Number(i.originalPrice || i.price || 0), 0);
+        const matchesPrevSum = Math.abs(last.price - prevNetSum) <= 0.08 || Math.abs(last.price - prevGrossSum) <= 0.08;
+        const matchesKnownTotal = (grossTotal > 0 && Math.abs(last.price - grossTotal) <= 0.02) ||
+                                  (netPayableTotal > 0 && Math.abs(last.price - netPayableTotal) <= 0.02);
+        if (matchesPrevSum || (matchesKnownTotal && last.price > prevNetSum * 0.6)) {
+          if (!grossTotal && Math.abs(last.price - prevGrossSum) <= 0.08) grossTotal = last.price;
+          if (!netPayableTotal && Math.abs(last.price - prevNetSum) <= 0.08) netPayableTotal = last.price;
+          items.pop();
+        } else {
+          break;
         }
       }
 
@@ -4357,8 +4649,8 @@
         ? Math.round((grossTotal - promoTotal) * 100) / 100
         : 0;
 
-      // Smart total selection priority: 實際應付金額 > 付款金額(Master/八達通) > 總金額-促銷優惠 > 總金額 > 明細加總
-      let finalTotal = netPayableTotal || paymentTotal || computedGrossNet || grossTotal || (itemsNetSum > 0 ? itemsNetSum : 0);
+      // Priority total: 實際應付金額 > 付款金額(Master/八達通) > 總金額-促銷優惠 > 明細淨加總 > 總金額
+      let finalTotal = netPayableTotal || paymentTotal || computedGrossNet || (itemsNetSum > 0 ? itemsNetSum : grossTotal) || 0;
 
       if (category === 'other' && items.length > 0) {
         const foodCount = items.filter(i => ['餐飲', '飲品', '水果', '生鮮食材', '主食', '零食'].includes(i.tag)).length;
@@ -4380,16 +4672,14 @@
     }
 
     async function runLocalTesseractOCR(photoBase64) {
+      const t0 = performance.now();
       draftResult.status = 'loading';
       draftResult.rawOcrText = '';
-      draftResult.statusMessage = '正在前處理發票影像並啟動本機 OCR（免 API Key）...';
+      draftResult.statusMessage = '正在前處理發票並啟動本機 OCR（免 API Key）...';
       renderResultScreen();
 
       try {
-        const Tesseract = await loadTesseractLib();
-        const prep = await preprocessReceiptForOCR(photoBase64);
-
-        const updateProgress = (labelPrefix) => (m) => {
+        activeOcrLogger = (labelPrefix, m) => {
           if (!m || !m.status) return;
           const pct = Math.round((m.progress || 0) * 100);
           if (m.status.includes('loading language')) {
@@ -4397,53 +4687,30 @@
           } else if (m.status.includes('initializing')) {
             draftResult.statusMessage = `正在初始化${labelPrefix}引擎（${pct}%）...`;
           } else if (m.status.includes('recognizing')) {
-            draftResult.statusMessage = `正在辨識${labelPrefix}（${pct}%）...`;
+            draftResult.statusMessage = `正在同步辨識發票文字與金額（${pct}%）...`;
           }
           const subEl = document.getElementById('resStatusSub');
           if (subEl) subEl.textContent = draftResult.statusMessage;
         };
 
-        // Pass 1: Traditional Chinese ONLY with PSM 6 (keeps item names & prices on the same row, avoids Latin gibberish)
-        if (!tesseractChiWorkerPromise) {
-          tesseractChiWorkerPromise = (async () => {
-            const w = await Tesseract.createWorker('chi_tra', 1, { logger: updateProgress('繁中發票') });
-            await w.setParameters({
-              tessedit_pageseg_mode: '6',
-              preserve_interword_spaces: '1'
-            });
-            return w;
-          })();
-        }
-        const chiWorker = await tesseractChiWorkerPromise;
-        const chiRes = await chiWorker.recognize(prep.fullDataUrl);
+        // Run image preprocessing and parallel worker initialization concurrently!
+        const [prep, workers] = await Promise.all([
+          preprocessReceiptForOCR(photoBase64),
+          ensureLocalOcrWorkers()
+        ]);
+        const [chiWorker, engWorker] = workers;
 
-        // Pass 2: Fast English digit-only pass on right 42% strip to repair any faint/broken prices
-        let engLines = [];
-        if (prep.rightStripDataUrl) {
-          try {
-            const subEl = document.getElementById('resStatusSub');
-            if (subEl) subEl.textContent = '正在精準校對發票金額欄位...';
-            if (!tesseractEngWorkerPromise) {
-              tesseractEngWorkerPromise = (async () => {
-                const w = await Tesseract.createWorker('eng', 1, { logger: updateProgress('金額數字') });
-                await w.setParameters({
-                  tessedit_pageseg_mode: '6',
-                  tessedit_char_whitelist: '0123456789.-$:,/ '
-                });
-                return w;
-              })();
-            }
-            const engWorker = await tesseractEngWorkerPromise;
-            const engRes = await engWorker.recognize(prep.rightStripDataUrl);
-            engLines = (engRes && engRes.data && engRes.data.lines) ? engRes.data.lines : [];
-          } catch (e) {
-            engLines = [];
-          }
-        }
+        // Run BOTH passes (full chi_tra + right-strip eng digits) in parallel for maximum speed!
+        const [chiRes, engRes] = await Promise.all([
+          chiWorker.recognize(prep.fullDataUrl),
+          prep.rightStripDataUrl ? engWorker.recognize(prep.rightStripDataUrl).catch(() => null) : Promise.resolve(null)
+        ]);
+        activeOcrLogger = null;
 
         const chiLines = (chiRes && chiRes.data && chiRes.data.lines) ? chiRes.data.lines : [];
+        const engLines = (engRes && engRes.data && engRes.data.lines) ? engRes.data.lines : [];
         const mergedLines = chiLines.length > 0
-          ? mergeDualPassOcrLines(chiLines, engLines)
+          ? mergeDualPassOcrLines(chiLines, engLines, prep.width)
           : String((chiRes && chiRes.data && chiRes.data.text) || '').split(/\r?\n/);
 
         const rawText = mergedLines.join('\n').trim();
@@ -4458,13 +4725,14 @@
         draftResult.items = parsed.items;
         draftResult.amount = parsed.amount;
 
+        const elapsedSec = ((performance.now() - t0) / 1000).toFixed(1);
         if (draftResult.amount > 0) {
           draftResult.status = 'done';
-          const productCnt = draftResult.items.filter(i => i.price > 0).length;
-          const discountCnt = draftResult.items.filter(i => i.price < 0).length;
+          const productCnt = draftResult.items.length;
+          const discountedCnt = draftResult.items.filter(i => i.discount > 0).length;
           draftResult.statusMessage = productCnt > 0
-            ? `本機 OCR 完成：已提取 ${productCnt} 項商品${discountCnt > 0 ? `＋${discountCnt} 項優惠` : ''}`
-            : '本機 OCR 已辨識商戶與總金額，可點「編輯」微調';
+            ? `本機 OCR 完成（${elapsedSec}秒）：已提取 ${productCnt} 項商品${discountedCnt > 0 ? '（已自動套用促銷折扣）' : ''}`
+            : `本機 OCR 已辨識商戶與總金額（${elapsedSec}秒）`;
           draftResult.isEditMode = false;
         } else {
           draftResult.status = 'manual';
@@ -4472,6 +4740,7 @@
           draftResult.isEditMode = true;
         }
       } catch (err) {
+        activeOcrLogger = null;
         tesseractChiWorkerPromise = null;
         tesseractEngWorkerPromise = null;
         draftResult.status = 'manual';
@@ -4491,7 +4760,7 @@
   "category": "從以下選一個最適合的英文id: food, grocery, transport, entertainment, shopping, medical, bills, other",
   "note": "簡短消費摘要",
   "items": [
-    { "name": "商品名稱（若有多件可標註 ×2；若有促銷優惠折扣可用負數金額）", "price": 單項金額數字, "tag": "從以下選一個中文標籤: 日用品, 生鮮食材, 水果, 主食, 飲品, 餐飲, 零食, 優惠折扣, 其他" }
+    { "name": "商品名稱（若有多件可標註 ×2；若有促銷優惠請直接扣除折後淨價，不要將總金額當成商品）", "price": 折後實付金額數字, "tag": "從以下選一個中文標籤: 日用品, 生鮮食材, 水果, 主食, 飲品, 餐飲, 零食, 其他" }
   ]
 }`;
     }
@@ -4597,7 +4866,6 @@
       const meta = OCR_PROVIDERS[pid] || OCR_PROVIDERS.local;
       const apiKey = getActiveOcrKey();
 
-      // Default keyless local OCR, or auto-fallback to local OCR if cloud provider has no key
       if (pid === 'local' || (meta.needsKey && !apiKey && pid !== 'custom')) {
         await runLocalTesseractOCR(photoBase64);
         return;
@@ -4616,7 +4884,6 @@
         }
         renderResultScreen();
       } catch (err) {
-        // Gracefully fall back to free local OCR so HK users are never stuck!
         showToast(`雲端辨識受阻（${err.message}），自動切換免費本機 OCR...`);
         await runLocalTesseractOCR(photoBase64);
       }
@@ -4624,6 +4891,8 @@
 
     async function proceedToRecognition(photoBase64, isDemo) {
       stopCameraStream();
+      openSwipeDeleteIdx = -1;
+      editingSingleItemIdx = -1;
       document.getElementById('scanOverlay').classList.add('hidden');
       document.getElementById('resultOverlay').classList.remove('hidden');
 
@@ -4634,13 +4903,13 @@
           time: '09:24',
           amount: 197.70,
           category: 'grocery',
-          note: '奧利奧曲奇、讚岐凍烏冬、燒賣、牛筋丸、蝦餃等（促銷優惠 -$37.00）',
+          note: '奧利奧曲奇、讚岐凍烏冬、燒賣、牛筋丸、蝦餃等（已折 -$37.00）',
           photo: photoBase64,
           items: DEMO_WELLCOME_ITEMS.map(it => ({ ...it })),
           rawOcrText: '',
           isEditMode: false,
           status: 'done',
-          statusMessage: '已自動提取 9 項商品＋2 項促銷優惠（淨額 HK$197.70）'
+          statusMessage: '已自動提取 9 項商品（促銷優惠 -$37.00 已自動折算至對應商品）'
         };
         renderResultScreen();
         return;
@@ -4663,6 +4932,197 @@
 
       renderResultScreen();
       await runReceiptRecognition(photoBase64);
+    }
+
+    let openSwipeDeleteIdx = -1;
+    let editingSingleItemIdx = -1;
+    let lastSwipeEndedAt = 0;
+
+    function recalcDraftTotalFromItems() {
+      if (draftResult.items.length > 0) {
+        const sum = draftResult.items.reduce((s, i) => s + Number(i.price || 0), 0);
+        draftResult.amount = Math.round(sum * 100) / 100;
+      } else {
+        draftResult.amount = 0;
+      }
+      const totalEl = document.getElementById('resTotalAmount');
+      if (totalEl) totalEl.textContent = `${settings.currency}${formatMoney(draftResult.amount)}`;
+      const editAmtEl = document.getElementById('resEditAmount');
+      if (editAmtEl) editAmtEl.value = draftResult.amount;
+    }
+
+    function closeOpenSwipeDelete() {
+      if (openSwipeDeleteIdx === -1) return;
+      const openRow = document.querySelector(`#resItemsList .swipe-row[data-idx="${openSwipeDeleteIdx}"]`);
+      if (openRow) {
+        openRow.classList.remove('delete-open', 'swiping-left', 'will-delete');
+        const front = openRow.querySelector('.swipe-front');
+        if (front) front.style.transform = '';
+        const lbl = openRow.querySelector('.swipe-del-label');
+        if (lbl) lbl.textContent = '刪除';
+      }
+      openSwipeDeleteIdx = -1;
+    }
+
+    function deleteResultItem(idx, rowEl = null) {
+      if (idx < 0 || idx >= draftResult.items.length) return;
+      const removed = draftResult.items[idx];
+      openSwipeDeleteIdx = -1;
+      if (editingSingleItemIdx === idx) editingSingleItemIdx = -1;
+      else if (editingSingleItemIdx > idx) editingSingleItemIdx--;
+
+      const finishDelete = () => {
+        draftResult.items.splice(idx, 1);
+        recalcDraftTotalFromItems();
+        renderResultScreen();
+        showToast(`🗑️ 已刪除「${removed.name}」`);
+      };
+
+      if (rowEl) {
+        rowEl.style.maxHeight = `${rowEl.offsetHeight}px`;
+        const front = rowEl.querySelector('.swipe-front');
+        if (front) front.style.transform = 'translateX(-100%)';
+        requestAnimationFrame(() => {
+          rowEl.classList.add('removing');
+        });
+        setTimeout(finishDelete, 210);
+      } else {
+        finishDelete();
+      }
+    }
+
+    // Clicking anywhere outside the active red delete button cancels the 40% delete reveal
+    document.getElementById('resultOverlay').addEventListener('click', (e) => {
+      if (openSwipeDeleteIdx === -1) return;
+      if (Date.now() - lastSwipeEndedAt < 220) return;
+      if (e.target.closest('.swipe-delete-btn')) return;
+      closeOpenSwipeDelete();
+    });
+
+    function attachSwipeGesture(rowEl, idx) {
+      const frontEl = rowEl.querySelector('.swipe-front');
+      const delBtn = rowEl.querySelector('.swipe-delete-btn');
+      const delLabel = rowEl.querySelector('.swipe-del-label');
+      if (!frontEl) return;
+
+      if (delBtn) {
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteResultItem(idx, rowEl);
+        });
+      }
+
+      let pointerId = null;
+      let startX = 0;
+      let startY = 0;
+      let baseX = 0;
+      let currentX = 0;
+      let rowWidth = 340;
+      let locked = false;
+      let canceled = false;
+
+      const onPointerDown = (e) => {
+        if (e.target.closest('.swipe-delete-btn')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        // If another row has delete revealed, close it first
+        if (openSwipeDeleteIdx !== -1 && openSwipeDeleteIdx !== idx) {
+          closeOpenSwipeDelete();
+        }
+        pointerId = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        rowWidth = rowEl.offsetWidth || 340;
+        baseX = (openSwipeDeleteIdx === idx) ? -rowWidth * 0.40 : 0;
+        currentX = baseX;
+        locked = false;
+        canceled = false;
+      };
+
+      const onPointerMove = (e) => {
+        if (pointerId === null || e.pointerId !== pointerId || canceled) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (!locked) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+            canceled = true;
+            return;
+          }
+          if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+            locked = true;
+            rowEl.classList.add('dragging');
+            try { frontEl.setPointerCapture(pointerId); } catch (_) {}
+          } else {
+            return;
+          }
+        }
+
+        if (e.cancelable) e.preventDefault();
+        currentX = Math.max(-rowWidth, Math.min(rowWidth * 0.36, baseX + dx));
+        frontEl.style.transform = `translateX(${currentX}px)`;
+
+        if (currentX < -4) {
+          rowEl.classList.add('swiping-left');
+          rowEl.classList.remove('swiping-right');
+          const willDel = currentX <= -rowWidth * 0.70;
+          rowEl.classList.toggle('will-delete', willDel);
+          if (delLabel) delLabel.textContent = willDel ? '放開刪除' : '刪除';
+        } else if (currentX > 4) {
+          rowEl.classList.add('swiping-right');
+          rowEl.classList.remove('swiping-left', 'will-delete', 'delete-open');
+          if (delLabel) delLabel.textContent = '刪除';
+        } else {
+          rowEl.classList.remove('swiping-left', 'swiping-right', 'will-delete');
+        }
+      };
+
+      const onPointerUp = (e) => {
+        if (pointerId === null || e.pointerId !== pointerId) return;
+        const wasLocked = locked;
+        pointerId = null;
+        locked = false;
+        rowEl.classList.remove('dragging');
+        if (!wasLocked) return;
+
+        lastSwipeEndedAt = Date.now();
+
+        // 1. Full left swipe >= 70% -> delete immediately!
+        if (currentX <= -rowWidth * 0.70) {
+          deleteResultItem(idx, rowEl);
+          return;
+        }
+
+        // 2. Partial left swipe (18%..69%) -> snap cleanly to 60% product / 40% red delete bar!
+        if (currentX <= -rowWidth * 0.18) {
+          frontEl.style.transform = '';
+          rowEl.classList.remove('swiping-right', 'will-delete');
+          rowEl.classList.add('delete-open', 'swiping-left');
+          if (delLabel) delLabel.textContent = '刪除';
+          openSwipeDeleteIdx = idx;
+          return;
+        }
+
+        // 3. Right swipe >= 18% -> open single-item inline edit!
+        if (currentX >= rowWidth * 0.18) {
+          frontEl.style.transform = '';
+          rowEl.classList.remove('swiping-left', 'swiping-right', 'delete-open', 'will-delete');
+          openSwipeDeleteIdx = -1;
+          editingSingleItemIdx = idx;
+          renderResultScreen();
+          return;
+        }
+
+        // 4. Otherwise snap back to 0 (cancel delete reveal)
+        frontEl.style.transform = '';
+        rowEl.classList.remove('swiping-left', 'swiping-right', 'delete-open', 'will-delete');
+        if (delLabel) delLabel.textContent = '刪除';
+        if (openSwipeDeleteIdx === idx) openSwipeDeleteIdx = -1;
+      };
+
+      frontEl.addEventListener('pointerdown', onPointerDown);
+      frontEl.addEventListener('pointermove', onPointerMove);
+      frontEl.addEventListener('pointerup', onPointerUp);
+      frontEl.addEventListener('pointercancel', onPointerUp);
     }
 
     function renderResultScreen() {
@@ -4747,6 +5207,8 @@
       }
 
       if (draftResult.isEditMode) {
+        openSwipeDeleteIdx = -1;
+        editingSingleItemIdx = -1;
         listEl.innerHTML = draftResult.items.map((it, idx) => `
           <div class="item-row-card" style="flex-direction:column;align-items:stretch;gap:8px;">
             <div style="display:flex;gap:8px;align-items:center;">
@@ -4767,10 +5229,12 @@
         });
         listEl.querySelectorAll('[data-item-price]').forEach(inp => {
           inp.addEventListener('input', () => {
-            draftResult.items[inp.dataset.itemPrice].price = parseFloat(inp.value) || 0;
-            const sum = draftResult.items.reduce((s, i) => s + Number(i.price || 0), 0);
-            draftResult.amount = Math.round(sum * 100) / 100;
-            document.getElementById('resEditAmount').value = draftResult.amount;
+            const target = draftResult.items[inp.dataset.itemPrice];
+            target.price = parseFloat(inp.value) || 0;
+            delete target.originalPrice;
+            delete target.discount;
+            delete target.promoLabel;
+            recalcDraftTotalFromItems();
           });
         });
         listEl.querySelectorAll('[data-item-tag]').forEach(sel => {
@@ -4778,27 +5242,112 @@
         });
         listEl.querySelectorAll('[data-item-del]').forEach(btn => {
           btn.addEventListener('click', () => {
-            draftResult.items.splice(parseInt(btn.dataset.itemDel, 10), 1);
-            const sum = draftResult.items.reduce((s, i) => s + Number(i.price || 0), 0);
-            if (draftResult.items.length > 0) {
-              draftResult.amount = Math.round(sum * 100) / 100;
-            }
-            renderResultScreen();
+            deleteResultItem(parseInt(btn.dataset.itemDel, 10));
           });
         });
       } else {
-        listEl.innerHTML = draftResult.items.map(it => `
-          <div class="item-row-card">
-            <div style="display:flex;align-items:center;gap:11px;min-width:0;">
-              <div class="item-icon-circle">${getItemEmoji(it.name, it.tag)}</div>
-              <div style="min-width:0;">
-                <div style="font-size:14px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.name)}</div>
-                <div style="font-size:12.5px;color:${Number(it.price) < 0 ? 'var(--green-dark)' : 'var(--text-secondary)'};font-weight:${Number(it.price) < 0 ? '700' : '500'};margin-top:2px;" class="tabular-nums">${formatSignedItemPrice(it.price)}</div>
+        const trashSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+        const pencilSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+
+        listEl.innerHTML = draftResult.items.map((it, idx) => {
+          // Single-row inline editor (triggered by swiping RIGHT!)
+          if (editingSingleItemIdx === idx) {
+            return `
+              <div class="item-row-card" style="flex-direction:column;align-items:stretch;gap:8px;border:1.5px solid var(--green-dark);background:#F9FBF7;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;font-weight:800;color:var(--green-dark);">✏️ 修改此項商品</span>
+                  <button type="button" data-single-cancel="${idx}" style="font-size:12px;color:var(--text-muted);font-weight:600;">取消</button>
+                </div>
+                <input id="singleEditName_${idx}" type="text" class="field-input" value="${escapeHtml(it.name)}" placeholder="商品名稱" style="padding:8px 10px;font-size:13.5px;" />
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <input id="singleEditPrice_${idx}" type="number" step="0.01" inputmode="decimal" class="field-input tabular-nums" value="${it.price}" placeholder="金額" style="padding:8px 10px;font-size:13.5px;" />
+                  <select id="singleEditTag_${idx}" class="field-select" style="padding:8px 10px;font-size:13px;">
+                    ${ITEM_TAGS.map(t => `<option value="${t.label}" ${t.label === it.tag ? 'selected' : ''}>${t.label}</option>`).join('')}
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" data-single-save="${idx}" class="btn-primary-green" style="height:36px;font-size:13px;">✓ 儲存修改</button>
+                  <button type="button" data-single-del="${idx}" class="btn-danger-outline" style="width:86px;height:36px;font-size:12.5px;">刪除</button>
+                </div>
+              </div>
+            `;
+          }
+
+          const hasDiscount = it.originalPrice && it.originalPrice > it.price;
+          const discountHtml = hasDiscount
+            ? `<span class="item-orig-price tabular-nums">${settings.currency}${formatMoney(it.originalPrice)}</span><span class="item-promo-badge">${escapeHtml(it.promoLabel || '優惠')} 省 ${settings.currency}${formatMoney(it.discount || (it.originalPrice - it.price))}</span>`
+            : '';
+
+          return `
+            <div class="swipe-row ${openSwipeDeleteIdx === idx ? 'delete-open' : ''}" data-idx="${idx}">
+              <div class="swipe-actions-bg">
+                <div class="swipe-bg-edit">${pencilSvg}<span>修改</span></div>
+                <div class="swipe-bg-delete">
+                  <button type="button" class="swipe-delete-btn" aria-label="刪除此商品">
+                    ${trashSvg}
+                    <span class="swipe-del-label">刪除</span>
+                  </button>
+                </div>
+              </div>
+              <div class="swipe-front">
+                <div class="item-row-card">
+                  <div style="display:flex;align-items:center;gap:11px;min-width:0;flex:1;">
+                    <div class="item-icon-circle">${getItemEmoji(it.name, it.tag)}</div>
+                    <div style="min-width:0;flex:1;">
+                      <div style="font-size:14px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.name)}</div>
+                      <div class="item-price-row">
+                        <span style="font-size:12.5px;color:${hasDiscount || Number(it.price) < 0 ? 'var(--green-dark)' : 'var(--text-secondary)'};font-weight:${hasDiscount || Number(it.price) < 0 ? '700' : '500'};" class="tabular-nums">${formatSignedItemPrice(it.price)}</span>
+                        ${discountHtml}
+                      </div>
+                    </div>
+                  </div>
+                  <span class="item-tag ${getTagClass(it.tag)}">${escapeHtml(it.tag || '其他')}</span>
+                </div>
               </div>
             </div>
-            <span class="item-tag ${getTagClass(it.tag)}">${escapeHtml(it.tag || '其他')}</span>
-          </div>
-        `).join('');
+          `;
+        }).join('') + `<div class="swipe-hint-bar">← 左滑刪除（滑到底立即刪除） · 右拉修改單項 →</div>`;
+
+        // Attach swipe gestures to normal rows
+        listEl.querySelectorAll('.swipe-row').forEach(rowEl => {
+          attachSwipeGesture(rowEl, parseInt(rowEl.dataset.idx, 10));
+        });
+
+        // Attach single-item inline editor handlers
+        listEl.querySelectorAll('[data-single-cancel]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            editingSingleItemIdx = -1;
+            renderResultScreen();
+          });
+        });
+        listEl.querySelectorAll('[data-single-save]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.singleSave, 10);
+            const nameVal = document.getElementById(`singleEditName_${idx}`).value.trim();
+            const priceVal = parseFloat(document.getElementById(`singleEditPrice_${idx}`).value);
+            const tagVal = document.getElementById(`singleEditTag_${idx}`).value;
+            if (!nameVal) { showToast('請輸入商品名稱'); return; }
+            if (isNaN(priceVal)) { showToast('請輸入有效金額'); return; }
+            const target = draftResult.items[idx];
+            if (Math.abs(priceVal - target.price) > 0.001) {
+              delete target.originalPrice;
+              delete target.discount;
+              delete target.promoLabel;
+            }
+            target.name = nameVal;
+            target.price = Math.round(priceVal * 100) / 100;
+            target.tag = tagVal;
+            editingSingleItemIdx = -1;
+            recalcDraftTotalFromItems();
+            renderResultScreen();
+            showToast('✅ 已更新該項商品');
+          });
+        });
+        listEl.querySelectorAll('[data-single-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            deleteResultItem(parseInt(btn.dataset.singleDel, 10));
+          });
+        });
       }
     }
 
@@ -4815,6 +5364,8 @@
     document.getElementById('resToggleEditBtn').addEventListener('click', () => {
       if (draftResult.isEditMode) syncDraftFromEditInputs();
       draftResult.isEditMode = !draftResult.isEditMode;
+      openSwipeDeleteIdx = -1;
+      editingSingleItemIdx = -1;
       renderResultScreen();
     });
 
