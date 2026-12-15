@@ -2724,6 +2724,7 @@
       { label: '飲品', cls: 'tag-green', icon: '🥛' },
       { label: '餐飲', cls: 'tag-amber', icon: '🍜' },
       { label: '零食', cls: 'tag-yellow', icon: '🍪' },
+      { label: '優惠折扣', cls: 'tag-rose', icon: '🏷️' },
       { label: '其他', cls: 'tag-cream', icon: '📦' },
     ];
 
@@ -3020,16 +3021,28 @@
     }
 
     function getItemEmoji(name, tag) {
+      if (tag === '優惠折扣' || /優惠|折扣|\$\d+\/\d+/.test(name || '')) return '🏷️';
       const s = `${name || ''} ${tag || ''}`;
+      if (/西瓜/.test(s)) return '🍉';
+      if (/曲奇|餅|薯片|朱古力|橡皮糖|糖|零食/.test(s)) return '🍪';
+      if (/烏冬|拉麵|米線|麵|粉/.test(s)) return '🍜';
+      if (/燒賣|蝦餃|點心|珍珠雞|餃/.test(s)) return '🥟';
+      if (/豆腐/.test(s)) return '🧈';
       if (/奶|乳|拿鐵|咖啡|茶|飲|水|汁/.test(s)) return '🥛';
       if (/蛋/.test(s)) return '🥚';
       if (/蘋果|果|香蕉|橙|莓|梨/.test(s)) return '🍎';
-      if (/雞|肉|牛|豬|魚|蝦|海鮮|生鮮/.test(s)) return '🍗';
-      if (/麵包|吐司|包|蛋糕|主食|米|麵/.test(s)) return '🍞';
+      if (/雞|肉|牛|豬|魚|蝦|丸|海鮮|生鮮/.test(s)) return '🍗';
+      if (/麵包|吐司|包|蛋糕|主食|米/.test(s)) return '🍞';
       if (/菜|沙拉|蔬/.test(s)) return '🥬';
       if (/紙|洗|潔|皂|日用/.test(s)) return '🧴';
       const found = ITEM_TAGS.find(t => t.label === tag);
       return found ? found.icon : '🛍️';
+    }
+
+    function formatSignedItemPrice(price) {
+      const n = Number(price || 0);
+      if (n < 0) return `-${settings.currency}${formatMoney(Math.abs(n))}`;
+      return `${settings.currency}${formatMoney(n)}`;
     }
 
     function getTagClass(tag) {
@@ -3784,38 +3797,72 @@
       e.target.value = '';
     });
 
-    // Generate crisp SVG sample receipt image (Wellcome 惠康超級市場 from reference!)
+    // Authentic Hong Kong Wellcome (惠康超級市場) reference receipt modeled on real receipt
+    const DEMO_WELLCOME_ITEMS = [
+      { name: '奧利奧原味夾心曲奇 204G', price: 19.90, tag: '零食' },
+      { name: '熊井讚岐凍烏冬 230GM', price: 29.90, tag: '主食' },
+      { name: '御品皇魚肉燒賣 550GM', price: 27.00, tag: '生鮮食材' },
+      { name: '明治青提朱古力橡皮糖 108G', price: 27.90, tag: '零食' },
+      { name: '朝日食品絹豆腐 2連 150GM', price: 10.00, tag: '生鮮食材' },
+      { name: '高甜西瓜杯', price: 20.00, tag: '水果' },
+      { name: '御品皇牛筋丸 170G ×2', price: 40.00, tag: '生鮮食材' },
+      { name: '促銷優惠 ($25/2)', price: -15.00, tag: '優惠折扣' },
+      { name: '御品皇蝦餃 8PC ×2', price: 40.00, tag: '生鮮食材' },
+      { name: '御品皇珍珠雞 3PC', price: 20.00, tag: '生鮮食材' },
+      { name: '促銷優惠 ($38/3)', price: -22.00, tag: '優惠折扣' }
+    ];
+
     function createDemoReceiptImage() {
       const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="420" height="580" viewBox="0 0 420 580">
-          <rect width="420" height="580" fill="#FAF9F5"/>
-          <rect x="14" y="14" width="392" height="552" rx="6" fill="#FFFFFF" stroke="#E5DFD3" stroke-width="2"/>
-          <text x="210" y="64" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="26" fill="#1F1B17">wellcome 惠康</text>
-          <text x="210" y="92" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#555">惠康超級市場</text>
-          <text x="210" y="114" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#777">香港銅鑼灣軒尼詩道 488 號</text>
-          <text x="210" y="134" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#777">電話：2890 1234</text>
-          <line x1="36" y1="154" x2="384" y2="154" stroke="#DDD" stroke-dasharray="5 4"/>
-          <text x="38" y="178" font-family="monospace" font-size="12" fill="#444">交易編號：W2026121500123</text>
-          <text x="38" y="198" font-family="monospace" font-size="12" fill="#444">日期：${getTodayISO()} ${getNowTimeHM()}</text>
-          <line x1="36" y1="214" x2="384" y2="214" stroke="#DDD" stroke-dasharray="5 4"/>
-          <text x="38" y="246" font-family="sans-serif" font-size="15" fill="#222">牛奶 (1L)</text><text x="382" y="246" text-anchor="end" font-family="monospace" font-size="15" fill="#222">18.90</text>
-          <text x="38" y="278" font-family="sans-serif" font-size="15" fill="#222">雞蛋 (10隻)</text><text x="382" y="278" text-anchor="end" font-family="monospace" font-size="15" fill="#222">32.90</text>
-          <text x="38" y="310" font-family="sans-serif" font-size="15" fill="#222">蘋果 (6個)</text><text x="382" y="310" text-anchor="end" font-family="monospace" font-size="15" fill="#222">28.80</text>
-          <text x="38" y="342" font-family="sans-serif" font-size="15" fill="#222">雞胸肉 (500g)</text><text x="382" y="342" text-anchor="end" font-family="monospace" font-size="15" fill="#222">45.00</text>
-          <text x="38" y="374" font-family="sans-serif" font-size="15" fill="#222">麵包 (1包)</text><text x="382" y="374" text-anchor="end" font-family="monospace" font-size="15" fill="#222">22.50</text>
-          <line x1="36" y1="398" x2="384" y2="398" stroke="#DDD" stroke-dasharray="5 4"/>
-          <text x="38" y="428" font-family="sans-serif" font-size="15" fill="#444">小計</text><text x="382" y="428" text-anchor="end" font-family="monospace" font-size="15" fill="#444">148.10</text>
-          <text x="38" y="460" font-family="sans-serif" font-weight="800" font-size="18" fill="#111">總計 (HKD)</text><text x="382" y="460" text-anchor="end" font-family="monospace" font-weight="800" font-size="18" fill="#111">148.10</text>
-          <g fill="#222">
-            <rect x="85" y="492" width="4" height="44"/><rect x="93" y="492" width="2" height="44"/><rect x="100" y="492" width="6" height="44"/>
-            <rect x="112" y="492" width="3" height="44"/><rect x="120" y="492" width="5" height="44"/><rect x="131" y="492" width="2" height="44"/>
-            <rect x="138" y="492" width="7" height="44"/><rect x="150" y="492" width="3" height="44"/><rect x="158" y="492" width="4" height="44"/>
-            <rect x="168" y="492" width="6" height="44"/><rect x="180" y="492" width="2" height="44"/><rect x="188" y="492" width="5" height="44"/>
-            <rect x="199" y="492" width="3" height="44"/><rect x="208" y="492" width="6" height="44"/><rect x="220" y="492" width="4" height="44"/>
-            <rect x="230" y="492" width="2" height="44"/><rect x="238" y="492" width="7" height="44"/><rect x="251" y="492" width="3" height="44"/>
-            <rect x="260" y="492" width="5" height="44"/><rect x="271" y="492" width="2" height="44"/><rect x="279" y="492" width="6" height="44"/>
-            <rect x="292" y="492" width="4" height="44"/><rect x="302" y="492" width="3" height="44"/><rect x="311" y="492" width="6" height="44"/>
-            <rect x="323" y="492" width="4" height="44"/><rect x="331" y="492" width="3" height="44"/>
+        <svg xmlns="http://www.w3.org/2000/svg" width="440" height="760" viewBox="0 0 440 760">
+          <rect width="440" height="760" fill="#F3EFE7"/>
+          <rect x="14" y="12" width="412" height="736" rx="4" fill="#FFFFFF" stroke="#E2DCD0" stroke-width="1.5"/>
+          <!-- Inverted Black Wellcome Header -->
+          <rect x="108" y="34" width="224" height="46" rx="2" fill="#232220"/>
+          <text x="220" y="65" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="22" fill="#FFFFFF" letter-spacing="1">惠康 wellcome</text>
+          <text x="220" y="106" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#333333">大角咀  電話:27894008</text>
+
+          <!-- Items -->
+          <g font-family="monospace, sans-serif" font-size="13.5" fill="#222222">
+            <text x="34" y="142">奧利奧原味夾心曲奇204G</text><text x="308" y="142" text-anchor="end">1</text><text x="404" y="142" text-anchor="end">19.90</text>
+            <text x="34" y="168">熊井讚岐凍烏冬230GM</text><text x="308" y="168" text-anchor="end">1</text><text x="404" y="168" text-anchor="end">29.90</text>
+            <text x="34" y="194">御品皇魚肉燒賣550GM</text><text x="308" y="194" text-anchor="end">1</text><text x="404" y="194" text-anchor="end">27.00</text>
+            <text x="34" y="220">明治青提朱古力橡皮糖108</text>
+            <text x="34" y="242">G</text><text x="308" y="242" text-anchor="end">1</text><text x="404" y="242" text-anchor="end">27.90</text>
+            <text x="34" y="268">朝日食品絹豆腐2連150GM</text><text x="308" y="268" text-anchor="end">1</text><text x="404" y="268" text-anchor="end">10.00</text>
+            <text x="34" y="294">高甜西瓜杯</text><text x="308" y="294" text-anchor="end">1</text><text x="404" y="294" text-anchor="end">20.00</text>
+            <text x="34" y="320">御品皇牛筋丸170G</text><text x="308" y="320" text-anchor="end">2</text><text x="404" y="320" text-anchor="end">40.00</text>
+            <text x="58" y="344" fill="#444444">$25/2</text><text x="404" y="344" text-anchor="end" fill="#444444">-15.00</text>
+            <text x="34" y="370">御品皇蝦餃8PC</text><text x="308" y="370" text-anchor="end">2</text><text x="404" y="370" text-anchor="end">40.00</text>
+            <text x="34" y="396">御品皇珍珠雞3PC</text><text x="308" y="396" text-anchor="end">1</text><text x="404" y="396" text-anchor="end">20.00</text>
+            <text x="58" y="420" fill="#444444">$38/3</text><text x="404" y="420" text-anchor="end" fill="#444444">-22.00</text>
+          </g>
+
+          <line x1="34" y1="438" x2="404" y2="438" stroke="#888888" stroke-dasharray="5 4"/>
+
+          <!-- Totals -->
+          <g font-family="monospace, sans-serif" font-size="14" font-weight="700" fill="#1F1D1A">
+            <text x="34" y="466">總金額</text><text x="404" y="466" text-anchor="end">234.70</text>
+            <text x="34" y="492">促銷優惠總金額</text><text x="404" y="492" text-anchor="end">-37.00</text>
+            <text x="34" y="518">優惠券優惠總金額</text><text x="404" y="518" text-anchor="end">-0.00</text>
+            <text x="34" y="544">實際應付金額</text><text x="404" y="544" text-anchor="end">197.70</text>
+            <text x="34" y="570" font-weight="500">抹零</text><text x="404" y="570" text-anchor="end" font-weight="500">0.00</text>
+          </g>
+
+          <line x1="34" y1="586" x2="404" y2="586" stroke="#888888" stroke-dasharray="5 4"/>
+
+          <g font-family="monospace, sans-serif" font-size="14" font-weight="700" fill="#1F1D1A">
+            <text x="34" y="612">Master</text><text x="404" y="612" text-anchor="end">197.70</text>
+            <text x="54" y="632" font-size="12" font-weight="400" fill="#555555">************5100</text>
+          </g>
+
+          <line x1="34" y1="646" x2="404" y2="646" stroke="#888888" stroke-dasharray="5 4"/>
+
+          <g font-family="monospace, sans-serif" font-size="12" fill="#444444">
+            <text x="34" y="670">14122026/09:24/0500/002/1114/15073544</text>
+            <text x="34" y="690">yuu ID:934480000437376</text>
+            <text x="34" y="710">截至上單交易積分結餘：</text><text x="404" y="710" text-anchor="end">12547</text>
+            <text x="34" y="732">電子印花=3  登入惠康APP查看電子印花交易紀錄</text>
           </g>
         </svg>
       `;
@@ -3829,7 +3876,8 @@
 
     // ==================== SCREEN 3: RECOGNITION RESULT & MULTI-ENGINE OCR ====================
     let tesseractLoadPromise = null;
-    let tesseractWorkerPromise = null;
+    let tesseractChiWorkerPromise = null;
+    let tesseractEngWorkerPromise = null;
 
     function loadTesseractLib() {
       if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -3847,45 +3895,152 @@
       return tesseractLoadPromise;
     }
 
+    // Tight paper auto-crop + grayscale autocontrast + unsharp mask + white padding + right price strip
     function preprocessReceiptForOCR(photoBase64) {
       return new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 1400;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxW) {
-            h = Math.round((h * maxW) / w);
-            w = maxW;
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
           try {
-            const imgData = ctx.getImageData(0, 0, w, h);
+            const origW = img.width;
+            const origH = img.height;
+
+            // Step 1: Analyze grayscale column brightness to auto-crop wooden/dark table background
+            const probeScale = Math.min(1, 500 / origW);
+            const pw = Math.max(1, Math.round(origW * probeScale));
+            const ph = Math.max(1, Math.round(origH * probeScale));
+            const probeCanvas = document.createElement('canvas');
+            probeCanvas.width = pw;
+            probeCanvas.height = ph;
+            const pctx = probeCanvas.getContext('2d');
+            pctx.drawImage(img, 0, 0, pw, ph);
+            const pdata = pctx.getImageData(0, 0, pw, ph).data;
+
+            const yStart = Math.floor(ph * 0.14);
+            const yEnd = Math.floor(ph * 0.86);
+            const colMeans = new Float32Array(pw);
+            let maxCol = 0;
+            for (let x = 0; x < pw; x++) {
+              let sum = 0;
+              let cnt = 0;
+              for (let y = yStart; y < yEnd; y += 3) {
+                const idx = (y * pw + x) * 4;
+                sum += 0.299 * pdata[idx] + 0.587 * pdata[idx + 1] + 0.114 * pdata[idx + 2];
+                cnt++;
+              }
+              colMeans[x] = cnt ? sum / cnt : 0;
+              if (colMeans[x] > maxCol) maxCol = colMeans[x];
+            }
+
+            let cropLeft = 0;
+            let cropRight = origW;
+            const paperThresh = maxCol * 0.79;
+            let pLeft = 0;
+            let pRight = pw - 1;
+            while (pLeft < pw && colMeans[pLeft] < paperThresh) pLeft++;
+            while (pRight > pLeft && colMeans[pRight] < paperThresh) pRight--;
+            const ratio = (pRight - pLeft) / pw;
+            // Only crop when paper occupies 38%..93% of width (avoid clipping already tightly cropped receipts)
+            if (ratio >= 0.38 && ratio <= 0.93) {
+              const inset = (pRight - pLeft) * 0.025;
+              cropLeft = Math.max(0, Math.round((pLeft + inset) / probeScale));
+              cropRight = Math.min(origW, Math.round((pRight - inset) / probeScale));
+            }
+            const cropW = Math.max(80, cropRight - cropLeft);
+
+            // Step 2: Resize paper region to ~1050px wide (optimal for thermal Chinese dot-matrix text)
+            const targetW = 1050;
+            const scale = targetW / cropW;
+            const rw = Math.round(cropW * scale);
+            const rh = Math.round(origH * scale);
+            const pad = 24;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = rw + pad * 2;
+            canvas.height = rh + pad * 2;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, cropLeft, 0, cropW, origH, pad, pad, rw, rh);
+
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             const d = imgData.data;
-            // Grayscale + gentle contrast boost for thermal paper receipts
-            for (let i = 0; i < d.length; i += 4) {
-              const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-              const boosted = Math.max(0, Math.min(255, (gray - 128) * 1.38 + 132));
-              d[i] = d[i + 1] = d[i + 2] = boosted;
+            const totalPx = canvas.width * canvas.height;
+            const gray = new Uint8ClampedArray(totalPx);
+            const hist = new Uint32Array(256);
+
+            for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+              const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+              gray[p] = g;
+              hist[g]++;
+            }
+
+            // 1%..99% percentile autocontrast stretch
+            let low = 0, high = 255, acc = 0;
+            const lowCut = totalPx * 0.01;
+            const highCut = totalPx * 0.99;
+            for (let v = 0; v < 256; v++) {
+              acc += hist[v];
+              if (acc >= lowCut) { low = v; break; }
+            }
+            acc = 0;
+            for (let v = 255; v >= 0; v--) {
+              acc += hist[v];
+              if (acc >= totalPx - highCut) { high = v; break; }
+            }
+            const span = Math.max(30, high - low);
+            const stretched = new Uint8ClampedArray(totalPx);
+            for (let p = 0; p < totalPx; p++) {
+              stretched[p] = Math.max(0, Math.min(255, Math.round(((gray[p] - low) * 255) / span)));
+            }
+
+            // Lightweight 3x3 unsharp mask to sharpen thermal ink edges without breaking strokes
+            const cw = canvas.width;
+            const ch = canvas.height;
+            for (let y = 1; y < ch - 1; y++) {
+              for (let x = 1; x < cw - 1; x++) {
+                const p = y * cw + x;
+                const blur = (
+                  stretched[p - cw - 1] + stretched[p - cw] + stretched[p - cw + 1] +
+                  stretched[p - 1] + stretched[p] + stretched[p + 1] +
+                  stretched[p + cw - 1] + stretched[p + cw] + stretched[p + cw + 1]
+                ) / 9;
+                const sharp = Math.max(0, Math.min(255, Math.round(stretched[p] + (stretched[p] - blur) * 0.9)));
+                const idx = p * 4;
+                d[idx] = d[idx + 1] = d[idx + 2] = sharp;
+                d[idx + 3] = 255;
+              }
             }
             ctx.putImageData(imgData, 0, 0);
-            resolve(canvas.toDataURL('image/png'));
+
+            // Step 3: Crop right 42% strip for clean digit-only English OCR pass
+            const rx = Math.floor(cw * 0.58);
+            const rStripW = cw - rx;
+            const rightCanvas = document.createElement('canvas');
+            rightCanvas.width = rStripW;
+            rightCanvas.height = ch;
+            const rctx = rightCanvas.getContext('2d');
+            rctx.drawImage(canvas, rx, 0, rStripW, ch, 0, 0, rStripW, ch);
+
+            resolve({
+              fullDataUrl: canvas.toDataURL('image/png'),
+              rightStripDataUrl: rightCanvas.toDataURL('image/png'),
+              width: cw,
+              height: ch
+            });
           } catch (e) {
-            resolve(photoBase64);
+            resolve({ fullDataUrl: photoBase64, rightStripDataUrl: null, width: 0, height: 0 });
           }
         };
-        img.onerror = () => resolve(photoBase64);
+        img.onerror = () => resolve({ fullDataUrl: photoBase64, rightStripDataUrl: null, width: 0, height: 0 });
         img.src = photoBase64;
       });
     }
 
     const HK_MERCHANTS = [
-      { re: /wellcome|惠\s*康/i, name: '惠康超級市場', category: 'grocery' },
-      { re: /parknshop|百\s*佳|fusion|taste/i, name: '百佳超級市場', category: 'grocery' },
+      { re: /well?come|惠\s*康|yuu\s*(?:id|應\s*用)|電\s*子\s*印\s*花/i, name: '惠康超級市場', category: 'grocery' },
+      { re: /parknshop|百\s*佳|fusion|taste|易\s*賞\s*錢|moneyback/i, name: '百佳超級市場', category: 'grocery' },
       { re: /7[\-\s]?eleven|7[\-\s]?11/i, name: '7-Eleven', category: 'grocery' },
       { re: /circle\s*k|ok\s*便\s*利/i, name: 'OK 便利店', category: 'grocery' },
       { re: /mannings|萬\s*寧/i, name: '萬寧 Mannings', category: 'grocery' },
@@ -3922,12 +4077,13 @@
 
     function inferItemTag(name, defaultCategory) {
       const s = String(name || '');
-      if (/蘋果|香蕉|橙|柑|橘|梨|提子|葡萄|士多啤梨|莓|芒果|西瓜|水果|果/.test(s)) return '水果';
+      if (/優惠|折扣|\$\d+\/\d+/.test(s)) return '優惠折扣';
+      if (/西瓜|蘋果|香蕉|橙|柑|橘|梨|提子|葡萄|士多啤梨|莓|芒果|水果|果/.test(s)) return '水果';
+      if (/曲奇|橡皮糖|朱古力|薯片|餅|糖|零食|雪糕|堅果/.test(s)) return '零食';
       if (/牛奶|鮮奶|豆奶|奶|拿鐵|latte|coffee|咖啡|茶|tea|可樂|水|汁|飲|汽水|啤酒|豆漿/i.test(s)) return '飲品';
-      if (/雞|牛|豬|魚|蝦|肉|蛋|海鮮|三文魚|豬扒|菜|生鮮|豆腐/.test(s)) return '生鮮食材';
-      if (/麵包|吐司|方包|餐包|croissant|米|麵|粉|飯|餃|饅頭|蛋糕/i.test(s)) return '主食';
-      if (/薯片|餅|糖|朱古力|零食|雪糕|堅果/.test(s)) return '零食';
-      if (/餐|拉麵|壽司|漢堡|炸雞|飯|湯|午餐|晚餐|早餐/.test(s)) return '餐飲';
+      if (/烏冬|拉麵|米線|麵包|吐司|方包|餐包|croissant|米|麵|粉|飯|饅頭|蛋糕/i.test(s)) return '主食';
+      if (/燒賣|蝦餃|珍珠雞|牛筋丸|豆腐|雞|牛|豬|魚|蝦|肉|蛋|丸|餃|海鮮|三文魚|豬扒|菜|生鮮/.test(s)) return '生鮮食材';
+      if (/餐|壽司|漢堡|炸雞|湯|午餐|晚餐|早餐/.test(s)) return '餐飲';
       if (/紙|洗|潔|皂|牙膏|沐浴|洗髮|清潔|電池|袋|膠/.test(s)) return '日用品';
       if (defaultCategory === 'food') return '餐飲';
       if (defaultCategory === 'grocery') return '日用品';
@@ -3935,14 +4091,87 @@
     }
 
     function normalizeOcrLine(line) {
-      return String(line || '')
+      let s = String(line || '')
         .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
         .replace(/[．。]/g, '.')
         .replace(/[：]/g, ':')
         .replace(/[＄]/g, '$')
-        .replace(/(\d)\s*\.\s*(\d{2})/g, '$1.$2')
+        .replace(/[—–−]/g, '-')
+        // Normalize OCR punctuation glitches before negative numbers (~-22.00, =-37.00, ~22.00)
+        .replace(/[=~]+\s*-\s*(\d)/g, '-$1')
+        .replace(/(?:^|\s)[=~]\s*(\d{1,5}[.,]\s*\d{2})/g, ' -$1')
+        // Normalize broken decimal separators (197,. 70 / 27..00 / 10,00 / 20. 00)
+        .replace(/(\d)\s*[.,]{1,2}\s*(\d{2})\b/g, '$1.$2')
         .replace(/\s+/g, ' ')
         .trim();
+
+      // Collapse spurious single spaces inserted by chi_tra between CJK characters
+      for (let i = 0; i < 3; i++) {
+        s = s.replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2');
+      }
+      return s;
+    }
+
+    function cleanItemName(rawName) {
+      return String(rawName || '')
+        .replace(/^[\|\[\](){}.,:;'"、，。•·]+\s*/, '')
+        .replace(/\s*[\|\[\](){}.,:;'"、，。•·]+$/, '')
+        // Fix frequent thermal receipt OCR unit confusions
+        .replace(/(\d+)(?:0GM|6M|0M)\b/gi, '$1GM')
+        .replace(/\b(\d+)PC\./gi, '$1PC')
+        .replace(/卻品皇|仰品皇|件品皇|若品皇|條品皇|伯品皇/g, '御品皇')
+        .replace(/珍珠難/g, '珍珠雞')
+        .replace(/妃利奧|鼠利妃|刀利與|尋利與/g, '奧利奧')
+        .replace(/西挫杯|西惟杯/g, '西瓜杯')
+        .replace(/讚賤章人烏冬|讚央沫人烏冬|讀農章人烏冬/g, '讚岐凍烏冬')
+        .replace(/媽豆腐|生豆腐|和豆腐/g, '絹豆腐')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    // Merge Pass 1 (chi_tra lines) with Pass 2 (eng right-strip lines) using vertical Y overlap
+    function mergeDualPassOcrLines(chiLines, engRightLines) {
+      if (!Array.isArray(chiLines) || chiLines.length === 0) return [];
+      const rightValid = (engRightLines || [])
+        .map(l => {
+          const txt = normalizeOcrLine(l.text || '');
+          const cy = l.bbox ? (l.bbox.y0 + l.bbox.y1) / 2 : 0;
+          const h = l.bbox ? Math.max(14, l.bbox.y1 - l.bbox.y0) : 24;
+          const priceMatch = txt.match(/(-?\d{1,5}\.\d{2})\b/);
+          const qtyPriceMatch = txt.match(/(?:^|\s)(\d{1,2})\s+(-?\d{1,5}\.\d{2})\b/);
+          return { txt, cy, h, price: priceMatch ? priceMatch[1] : null, qty: qtyPriceMatch ? qtyPriceMatch[1] : null };
+        })
+        .filter(r => r.price !== null);
+
+      const usedRight = new Set();
+      return chiLines.map(l => {
+        const text = normalizeOcrLine(l.text || '');
+        if (!text) return '';
+        const hasDecimal = /-?\d{1,5}\.\d{2}\b/.test(text);
+        if (hasDecimal || !l.bbox || rightValid.length === 0) return text;
+
+        const cy = (l.bbox.y0 + l.bbox.y1) / 2;
+        const h = Math.max(16, l.bbox.y1 - l.bbox.y0);
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < rightValid.length; i++) {
+          if (usedRight.has(i)) continue;
+          const d = Math.abs(cy - rightValid[i].cy);
+          // Tight vertical tolerance so tilted receipts patch ONLY the same row (not adjacent rows)
+          if (d <= Math.max(h, rightValid[i].h) * 0.65 && d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx >= 0) {
+          usedRight.add(bestIdx);
+          const r = rightValid[bestIdx];
+          // Strip mangled trailing price token (e.g. "[00", "197,.衝") before appending clean right-strip price
+          const cleanedLeft = text.replace(/\s*(?:\[\d{1,3}|1?\d{1,4}[.,]+\S*|\|\s*\d*)$/, '').trim();
+          return `${cleanedLeft} ${r.qty ? r.qty + ' ' : ''}${r.price}`.trim();
+        }
+        return text;
+      }).filter(Boolean);
     }
 
     function parseReceiptTextHK(rawText) {
@@ -3971,69 +4200,166 @@
         merchant = headerCandidate || '掃描發票';
       }
 
-      // 2. Date & Time
+      // 2. Date & Time (including HK Wellcome DDMMYYYY/HH:MM format)
       let date = getTodayISO();
       let time = getNowTimeHM();
+      const wellcomeDt = fullText.match(/(?:^|[^0-9])([0-3\]\[Il]\d)(\d{2})(20\d{2})\s*\/\s*([0-2]\d)\s*[:.]\s*([0-5]\d)/);
       const ymdMatch = fullText.match(/(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
       const dmyMatch = fullText.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})\b/);
-      if (ymdMatch) {
+
+      if (wellcomeDt) {
+        const ddRaw = wellcomeDt[1].replace(/[\]\[Il]/g, '1');
+        const dd = parseInt(ddRaw, 10);
+        const mm = parseInt(wellcomeDt[2], 10);
+        const yyyy = parseInt(wellcomeDt[3], 10);
+        if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+          date = `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+          time = `${wellcomeDt[4]}:${wellcomeDt[5]}`;
+        }
+      } else if (ymdMatch) {
         date = `${ymdMatch[1]}-${String(ymdMatch[2]).padStart(2, '0')}-${String(ymdMatch[3]).padStart(2, '0')}`;
       } else if (dmyMatch) {
         date = `${dmyMatch[3]}-${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
       }
-      const timeMatch = fullText.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-      if (timeMatch) {
-        time = `${String(timeMatch[1]).padStart(2, '0')}:${timeMatch[2]}`;
+      if (!wellcomeDt) {
+        const timeMatch = fullText.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+        if (timeMatch) {
+          time = `${String(timeMatch[1]).padStart(2, '0')}:${timeMatch[2]}`;
+        }
       }
 
-      // 3. Total & Itemized Lines
-      const strongTotalRe = /(總\s*計|總\s*額|合\s*計|應\s*付|實\s*付|總\s*數|grand\s*total|net\s*total|amount\s*due|\btotal\b)/i;
-      const weakTotalRe = /(小\s*計|sub\s*total|八\s*達\s*通|octopus|visa|master|payme|fps|alipay|wechat|支付寶|微信)/i;
-      const ignoreItemRe = /(總\s*計|總\s*額|合\s*計|小\s*計|應\s*付|實\s*付|找\s*續|找\s*零|現\s*金|八\s*達\s*通|折\s*扣|優\s*惠|積\s*分|餘\s*額|電\s*話|編\s*號|日\s*期|total|subtotal|change|cash|octopus|visa|master|balance|saving|discount|tax|gst|vat|tel|phone|receipt|invoice|thank)/i;
+      // 3. Totals & Itemized Lines
+      const netPayableRe = /(實際應付|應付金額|實付金額|實付|net\s*total|amount\s*due|grand\s*total)/i;
+      const grossTotalRe = /(總金額|總計|合計|總額|總數|\btotal\b)/i;
+      const promoTotalRe = /(促銷優惠|促錨優惠|優惠總金額|優惠券優惠|折扣總額|total\s*saving|discount)/i;
+      const paymentRe = /(master|visa|amex|unionpay|八達通|octopus|payme|fps|alipay|wechat|支付寶|微信|現金|cash)/i;
+      const summaryBoundaryRe = /(總金額|總計|合計|小計|實際應付|應付金額|促銷優惠|促錨優惠|優惠券|抹零|subtotal|total|master|visa|octopus|八達通|yuu\s*id|截至上單|電子印花)/i;
+      const headerMetaRe = /(well?come|惠康|百佳|parknshop|大角咀|電話|tel|addr|地址|交易編號|日期|date|receipt|invoice|\*{4,})/i;
 
-      let strongTotal = 0;
-      let weakTotal = 0;
-      let maxPrice = 0;
+      let netPayableTotal = 0;
+      let paymentTotal = 0;
+      let grossTotal = 0;
+      let promoTotal = 0;
+      let inSummarySection = false;
+      let pendingWrappedName = '';
       const items = [];
 
       for (const line of lines) {
-        const pricesInLine = [...line.matchAll(/(?:HK\$|NT\$|US\$|MOP\$|\$)?\s*(\d{1,5}\.\d{2})\b/g)]
+        // Extract signed decimal prices on this line
+        const priceMatches = [...line.matchAll(/(?:HK\$|NT\$|US\$|MOP\$|\$)?\s*(-?\d{1,5}\.\d{2})\b/g)];
+        const prices = priceMatches
           .map(m => parseFloat(m[1]))
-          .filter(v => !isNaN(v) && v > 0 && v < 100000);
+          .filter(v => !isNaN(v) && Math.abs(v) < 100000);
 
-        if (pricesInLine.length === 0) continue;
-        const lastPrice = pricesInLine[pricesInLine.length - 1];
-        if (lastPrice > maxPrice) maxPrice = lastPrice;
+        const lastPrice = prices.length > 0 ? prices[prices.length - 1] : null;
 
-        if (strongTotalRe.test(line) && !/sub\s*total|小\s*計/i.test(line)) {
-          strongTotal = lastPrice;
+        // Check summary & total lines
+        if (netPayableRe.test(line)) {
+          inSummarySection = true;
+          pendingWrappedName = '';
+          if (lastPrice && lastPrice > 0) netPayableTotal = lastPrice;
           continue;
         }
-        if (weakTotalRe.test(line)) {
-          weakTotal = lastPrice;
+        if (promoTotalRe.test(line)) {
+          inSummarySection = true;
+          pendingWrappedName = '';
+          if (lastPrice !== null && Math.abs(lastPrice) > 0) promoTotal = Math.abs(lastPrice);
           continue;
         }
-        if (ignoreItemRe.test(line)) continue;
+        if (grossTotalRe.test(line) && !/小計|subtotal/i.test(line)) {
+          inSummarySection = true;
+          pendingWrappedName = '';
+          if (lastPrice && lastPrice > 0) grossTotal = lastPrice;
+          continue;
+        }
+        if (paymentRe.test(line)) {
+          inSummarySection = true;
+          pendingWrappedName = '';
+          if (lastPrice && lastPrice > 0) paymentTotal = lastPrice;
+          continue;
+        }
+        if (summaryBoundaryRe.test(line)) {
+          inSummarySection = true;
+          pendingWrappedName = '';
+          continue;
+        }
 
-        // Parse product name before trailing price
-        const mItem = line.match(/^(.+?)\s+(?:HK\$|NT\$|US\$|MOP\$|\$)?\s*(\d{1,5}\.\d{2})\s*[A-Z\*#]?$/);
-        if (mItem) {
-          let itemName = mItem[1].replace(/^[\d\*\-#.]+\s*/, '').replace(/\s*[xX×]\s*\d+$/, '').trim();
-          const itemPrice = parseFloat(mItem[2]);
-          if (itemName.length >= 2 && !/^[\d\s\-/:.$]+$/.test(itemName) && itemPrice > 0) {
-            items.push({
-              name: itemName,
-              price: Math.round(itemPrice * 100) / 100,
-              tag: inferItemTag(itemName, category)
-            });
+        // Do not parse items once we've entered the summary/footer section
+        if (inSummarySection) continue;
+        if (headerMetaRe.test(line)) {
+          pendingWrappedName = '';
+          continue;
+        }
+
+        // Line WITHOUT a price might be the first line of a wrapped item name (e.g. "明治青提朱古力橡皮糖108")
+        if (lastPrice === null) {
+          if (line.length >= 3 && line.length <= 32 && /[\u4e00-\u9fffA-Za-z]/.test(line) && !/^\d[\d\s\-/:.]+$/.test(line)) {
+            pendingWrappedName = cleanItemName(line);
+          } else {
+            pendingWrappedName = '';
           }
+          continue;
+        }
+
+        // Promo discount line inside item section (e.g. "$25/2 -15.00" or "$38/3 -22.00")
+        const promoLineMatch = line.match(/^(.+?)\s+(?:HK\$|\$)?\s*(-\d{1,5}\.\d{2})\b/);
+        if (promoLineMatch || lastPrice < 0) {
+          pendingWrappedName = '';
+          const promoVal = -Math.abs(lastPrice);
+          const labelPart = promoLineMatch ? promoLineMatch[1].replace(/^[:\s|]+/, '').trim() : '';
+          const promoName = labelPart ? `促銷優惠 (${labelPart})` : '促銷優惠';
+          items.push({
+            name: promoName,
+            price: Math.round(promoVal * 100) / 100,
+            tag: '優惠折扣'
+          });
+          continue;
+        }
+
+        // Standard product line: [name] [optional qty 1..99] [price]
+        const beforePrice = line.slice(0, priceMatches[priceMatches.length - 1].index).trim();
+        let qty = 1;
+        let namePart = beforePrice;
+
+        // Extract trailing quantity column (e.g. "奧利奧原味夾心曲奇204G 1" or "御品皇牛筋丸170G 2")
+        const qtyMatch = beforePrice.match(/^(.*?)\s+(\d{1,2})$/);
+        if (qtyMatch && parseInt(qtyMatch[2], 10) >= 1 && parseInt(qtyMatch[2], 10) <= 50) {
+          namePart = qtyMatch[1].trim();
+          qty = parseInt(qtyMatch[2], 10);
+        } else if (/^\d{1,2}$/.test(beforePrice)) {
+          qty = parseInt(beforePrice, 10);
+          namePart = '';
+        }
+
+        // Merge with wrapped previous line if current namePart is very short (e.g., "G", "t", "ML", "")
+        let mergedName = cleanItemName(namePart);
+        if (pendingWrappedName && mergedName.length <= 4) {
+          const suffix = (/^[GgMmLl]$/.test(mergedName) || mergedName === 't') ? 'G' : mergedName;
+          mergedName = cleanItemName(`${pendingWrappedName}${suffix}`);
+          pendingWrappedName = '';
+        } else {
+          pendingWrappedName = '';
+        }
+
+        // Guard against stray garbage fragments (like "er" from "Master")
+        if (mergedName.length >= 2 && !/^[\d\s\-/:.$]+$/.test(mergedName) && lastPrice > 0) {
+          if (qty > 1) mergedName = `${mergedName} ×${qty}`;
+          items.push({
+            name: mergedName,
+            price: Math.round(lastPrice * 100) / 100,
+            tag: inferItemTag(mergedName, category)
+          });
         }
       }
 
-      const itemsSum = Math.round(items.reduce((s, i) => s + i.price, 0) * 100) / 100;
-      let finalTotal = strongTotal || weakTotal || itemsSum || maxPrice || 0;
+      const itemsNetSum = Math.round(items.reduce((s, i) => s + Number(i.price || 0), 0) * 100) / 100;
+      const computedGrossNet = (grossTotal > 0 && promoTotal > 0 && grossTotal > promoTotal)
+        ? Math.round((grossTotal - promoTotal) * 100) / 100
+        : 0;
 
-      // Refine category if still 'other'
+      // Smart total selection priority: 實際應付金額 > 付款金額(Master/八達通) > 總金額-促銷優惠 > 總金額 > 明細加總
+      let finalTotal = netPayableTotal || paymentTotal || computedGrossNet || grossTotal || (itemsNetSum > 0 ? itemsNetSum : 0);
+
       if (category === 'other' && items.length > 0) {
         const foodCount = items.filter(i => ['餐飲', '飲品', '水果', '生鮮食材', '主食', '零食'].includes(i.tag)).length;
         const groceryCount = items.filter(i => i.tag === '日用品').length;
@@ -4041,13 +4367,14 @@
         else if (foodCount > 0) category = 'food';
       }
 
+      const positiveItems = items.filter(i => i.price > 0);
       return {
         merchant,
         date,
         time,
         amount: Math.round(finalTotal * 100) / 100,
         category,
-        note: items.slice(0, 3).map(i => i.name).join('、'),
+        note: positiveItems.slice(0, 3).map(i => i.name).join('、'),
         items
       };
     }
@@ -4055,35 +4382,71 @@
     async function runLocalTesseractOCR(photoBase64) {
       draftResult.status = 'loading';
       draftResult.rawOcrText = '';
-      draftResult.statusMessage = '正在啟動免費本機 OCR 引擎（免 API Key）...';
+      draftResult.statusMessage = '正在前處理發票影像並啟動本機 OCR（免 API Key）...';
       renderResultScreen();
 
       try {
         const Tesseract = await loadTesseractLib();
-        const processedImg = await preprocessReceiptForOCR(photoBase64);
+        const prep = await preprocessReceiptForOCR(photoBase64);
 
-        const updateProgress = (m) => {
+        const updateProgress = (labelPrefix) => (m) => {
           if (!m || !m.status) return;
           const pct = Math.round((m.progress || 0) * 100);
           if (m.status.includes('loading language')) {
-            draftResult.statusMessage = `首次載入繁中／英文辨識包（${pct}%，之後會自動快取）...`;
+            draftResult.statusMessage = `首次載入${labelPrefix}辨識包（${pct}%，之後自動快取）...`;
           } else if (m.status.includes('initializing')) {
-            draftResult.statusMessage = `正在初始化本機辨識引擎（${pct}%）...`;
+            draftResult.statusMessage = `正在初始化${labelPrefix}引擎（${pct}%）...`;
           } else if (m.status.includes('recognizing')) {
-            draftResult.statusMessage = `正在辨識發票文字與金額（${pct}%）...`;
+            draftResult.statusMessage = `正在辨識${labelPrefix}（${pct}%）...`;
           }
           const subEl = document.getElementById('resStatusSub');
           if (subEl) subEl.textContent = draftResult.statusMessage;
         };
 
-        if (!tesseractWorkerPromise) {
-          tesseractWorkerPromise = Tesseract.createWorker('chi_tra+eng', 1, {
-            logger: updateProgress
-          });
+        // Pass 1: Traditional Chinese ONLY with PSM 6 (keeps item names & prices on the same row, avoids Latin gibberish)
+        if (!tesseractChiWorkerPromise) {
+          tesseractChiWorkerPromise = (async () => {
+            const w = await Tesseract.createWorker('chi_tra', 1, { logger: updateProgress('繁中發票') });
+            await w.setParameters({
+              tessedit_pageseg_mode: '6',
+              preserve_interword_spaces: '1'
+            });
+            return w;
+          })();
         }
-        const worker = await tesseractWorkerPromise;
-        const { data } = await worker.recognize(processedImg);
-        const rawText = (data && data.text) ? data.text.trim() : '';
+        const chiWorker = await tesseractChiWorkerPromise;
+        const chiRes = await chiWorker.recognize(prep.fullDataUrl);
+
+        // Pass 2: Fast English digit-only pass on right 42% strip to repair any faint/broken prices
+        let engLines = [];
+        if (prep.rightStripDataUrl) {
+          try {
+            const subEl = document.getElementById('resStatusSub');
+            if (subEl) subEl.textContent = '正在精準校對發票金額欄位...';
+            if (!tesseractEngWorkerPromise) {
+              tesseractEngWorkerPromise = (async () => {
+                const w = await Tesseract.createWorker('eng', 1, { logger: updateProgress('金額數字') });
+                await w.setParameters({
+                  tessedit_pageseg_mode: '6',
+                  tessedit_char_whitelist: '0123456789.-$:,/ '
+                });
+                return w;
+              })();
+            }
+            const engWorker = await tesseractEngWorkerPromise;
+            const engRes = await engWorker.recognize(prep.rightStripDataUrl);
+            engLines = (engRes && engRes.data && engRes.data.lines) ? engRes.data.lines : [];
+          } catch (e) {
+            engLines = [];
+          }
+        }
+
+        const chiLines = (chiRes && chiRes.data && chiRes.data.lines) ? chiRes.data.lines : [];
+        const mergedLines = chiLines.length > 0
+          ? mergeDualPassOcrLines(chiLines, engLines)
+          : String((chiRes && chiRes.data && chiRes.data.text) || '').split(/\r?\n/);
+
+        const rawText = mergedLines.join('\n').trim();
         draftResult.rawOcrText = rawText;
 
         const parsed = parseReceiptTextHK(rawText);
@@ -4097,8 +4460,10 @@
 
         if (draftResult.amount > 0) {
           draftResult.status = 'done';
-          draftResult.statusMessage = draftResult.items.length > 0
-            ? `本機 OCR 完成：已提取 ${draftResult.items.length} 項商品（免 API Key）`
+          const productCnt = draftResult.items.filter(i => i.price > 0).length;
+          const discountCnt = draftResult.items.filter(i => i.price < 0).length;
+          draftResult.statusMessage = productCnt > 0
+            ? `本機 OCR 完成：已提取 ${productCnt} 項商品${discountCnt > 0 ? `＋${discountCnt} 項優惠` : ''}`
             : '本機 OCR 已辨識商戶與總金額，可點「編輯」微調';
           draftResult.isEditMode = false;
         } else {
@@ -4107,7 +4472,8 @@
           draftResult.isEditMode = true;
         }
       } catch (err) {
-        tesseractWorkerPromise = null;
+        tesseractChiWorkerPromise = null;
+        tesseractEngWorkerPromise = null;
         draftResult.status = 'manual';
         draftResult.statusMessage = `本機 OCR 辨識失敗（${err.message}），請手動編輯填入`;
         draftResult.isEditMode = true;
@@ -4121,11 +4487,11 @@
   "merchant": "商戶或店名（繁體中文或英文）",
   "date": "YYYY-MM-DD（找不到填 ${getTodayISO()}）",
   "time": "HH:MM（找不到填 ${getNowTimeHM()}）",
-  "amount": 總金額數字（找不到填 0）,
+  "amount": 實際應付總金額數字（扣除促銷優惠後的淨額，找不到填 0）,
   "category": "從以下選一個最適合的英文id: food, grocery, transport, entertainment, shopping, medical, bills, other",
   "note": "簡短消費摘要",
   "items": [
-    { "name": "商品名稱", "price": 單項金額數字, "tag": "從以下選一個中文標籤: 日用品, 生鮮食材, 水果, 主食, 飲品, 餐飲, 零食, 其他" }
+    { "name": "商品名稱（若有多件可標註 ×2；若有促銷優惠折扣可用負數金額）", "price": 單項金額數字, "tag": "從以下選一個中文標籤: 日用品, 生鮮食材, 水果, 主食, 飲品, 餐飲, 零食, 優惠折扣, 其他" }
   ]
 }`;
     }
@@ -4140,14 +4506,15 @@
         ? parsed.items.filter(i => i && i.name).map(i => ({
             name: String(i.name),
             price: Number(i.price || 0),
-            tag: i.tag || '其他'
+            tag: i.tag || (Number(i.price || 0) < 0 ? '優惠折扣' : '其他')
           }))
         : [];
       const itemsSum = draftResult.items.reduce((s, i) => s + Number(i.price || 0), 0);
       draftResult.amount = Number(parsed.amount || 0) > 0 ? Number(parsed.amount) : Math.round(itemsSum * 100) / 100;
       draftResult.status = 'done';
-      draftResult.statusMessage = draftResult.items.length > 0
-        ? `${providerName} 辨識完成：已自動提取 ${draftResult.items.length} 項商品`
+      const productCnt = draftResult.items.filter(i => i.price > 0).length;
+      draftResult.statusMessage = productCnt > 0
+        ? `${providerName} 辨識完成：已自動提取 ${productCnt} 項商品`
         : `${providerName} 已辨識金額與商戶，可按「編輯」微調`;
       draftResult.isEditMode = draftResult.amount <= 0;
     }
@@ -4262,24 +4629,18 @@
 
       if (isDemo) {
         draftResult = {
-          merchant: '惠康超級市場',
-          date: getTodayISO(),
-          time: getNowTimeHM(),
-          amount: 148.10,
+          merchant: '惠康超級市場 (大角咀)',
+          date: '2026-12-14',
+          time: '09:24',
+          amount: 197.70,
           category: 'grocery',
-          note: '日常超市採買（示範發票）',
+          note: '奧利奧曲奇、讚岐凍烏冬、燒賣、牛筋丸、蝦餃等（促銷優惠 -$37.00）',
           photo: photoBase64,
-          items: [
-            { name: '牛奶 (1L)', price: 18.90, tag: '日用品' },
-            { name: '雞蛋 (10隻)', price: 32.90, tag: '生鮮食材' },
-            { name: '蘋果 (6個)', price: 28.80, tag: '水果' },
-            { name: '雞胸肉 (500g)', price: 45.00, tag: '生鮮食材' },
-            { name: '麵包 (1包)', price: 22.50, tag: '主食' }
-          ],
+          items: DEMO_WELLCOME_ITEMS.map(it => ({ ...it })),
           rawOcrText: '',
           isEditMode: false,
           status: 'done',
-          statusMessage: '已自動提取 5 項商品'
+          statusMessage: '已自動提取 9 項商品＋2 項促銷優惠（淨額 HK$197.70）'
         };
         renderResultScreen();
         return;
@@ -4432,7 +4793,7 @@
               <div class="item-icon-circle">${getItemEmoji(it.name, it.tag)}</div>
               <div style="min-width:0;">
                 <div style="font-size:14px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.name)}</div>
-                <div style="font-size:12.5px;color:var(--text-secondary);margin-top:2px;" class="tabular-nums">${settings.currency}${formatMoney(it.price)}</div>
+                <div style="font-size:12.5px;color:${Number(it.price) < 0 ? 'var(--green-dark)' : 'var(--text-secondary)'};font-weight:${Number(it.price) < 0 ? '700' : '500'};margin-top:2px;" class="tabular-nums">${formatSignedItemPrice(it.price)}</div>
               </div>
             </div>
             <span class="item-tag ${getTagClass(it.tag)}">${escapeHtml(it.tag || '其他')}</span>
@@ -4662,7 +5023,7 @@
                 </span>
                 <span style="display:flex;align-items:center;gap:8px;">
                   <span class="item-tag ${getTagClass(sub.tag)}" style="font-size:10.5px;padding:2px 7px;">${escapeHtml(sub.tag || '其他')}</span>
-                  <strong class="tabular-nums">${settings.currency}${formatMoney(sub.price)}</strong>
+                  <strong class="tabular-nums" style="color:${Number(sub.price) < 0 ? 'var(--green-dark)' : 'inherit'};">${formatSignedItemPrice(sub.price)}</strong>
                 </span>
               </div>
             `).join('')}
@@ -4845,16 +5206,9 @@
       const demoPhoto = createDemoReceiptImage();
       const samples = [
         {
-          id: `demo_${m0}_1`, date: `${m0}-14`, time: '14:36', merchant: '惠康超級市場', category: 'grocery', amount: 256.80,
-          note: '牛奶、雞蛋、蘋果、雞胸肉、麵包', photo: demoPhoto,
-          items: [
-            { name: '牛奶 (1L)', price: 18.90, tag: '日用品' },
-            { name: '雞蛋 (10隻)', price: 32.90, tag: '生鮮食材' },
-            { name: '蘋果 (6個)', price: 28.80, tag: '水果' },
-            { name: '雞胸肉 (500g)', price: 45.00, tag: '生鮮食材' },
-            { name: '麵包 (1包)', price: 22.50, tag: '主食' },
-            { name: '洗衣液 (2L)', price: 108.70, tag: '日用品' }
-          ]
+          id: `demo_${m0}_1`, date: `${m0}-14`, time: '09:24', merchant: '惠康超級市場 (大角咀)', category: 'grocery', amount: 197.70,
+          note: '奧利奧曲奇、讚岐凍烏冬、燒賣、牛筋丸、蝦餃等（促銷優惠 -$37.00）', photo: demoPhoto,
+          items: DEMO_WELLCOME_ITEMS.map(it => ({ ...it }))
         },
         { id: `demo_${m0}_2`, date: `${m0}-13`, time: '09:15', merchant: '星巴克', category: 'food', amount: 48.00, note: '燕麥拿鐵' },
         { id: `demo_${m0}_3`, date: `${m0}-12`, time: '18:20', merchant: '港鐵 MTR', category: 'transport', amount: 12.30, note: '通勤車資' },
